@@ -149,3 +149,13 @@ textarea:focus,input:focus{border-color:var(--ink);outline:0}
 .etape.duo{margin-top:var(--s)}
 .dep .bk.depart{min-width:124px}
 @media (max-width:560px){.dep .bk.depart{min-width:96px}}
+
+/* barre de progression pendant la lecture */
+#lecture{display:none;position:fixed;left:0;right:0;bottom:0;z-index:5;align-items:center;gap:10px;padding:8px calc(18px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));background:linear-gradient(transparent,rgba(12,22,38,.85) 35%);transition:opacity .3s}
+body.cine.barre #lecture{display:flex}body.cache #lecture{opacity:0;pointer-events:none}#lecture .btn{flex:none}
+#lcpiste{flex:1;min-width:0;height:var(--b);position:relative;touch-action:none;cursor:pointer;margin:0 14px}#lcrail{position:absolute;left:0;right:0;top:50%;height:14px;margin-top:-7px;border-radius:7px;background:rgba(255,255,255,.35);overflow:hidden}
+#lcfait{height:100%;width:0;background:var(--sun)}#lcrep i{position:absolute;top:0;width:4px;margin-left:-2px;height:100%;background:#0c1626}#lcrond{position:absolute;top:50%;width:32px;height:32px;margin:-16px 0 0 -16px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.5);pointer-events:none}
+#lct{color:#fff;font-variant-numeric:tabular-nums;flex:none}.dici{margin-bottom:12px}
+@media(max-width:560px){#lct{display:none}#lecture{gap:6px;padding-left:10px;padding-right:10px}}
+body.cine #ed.avecpan #side,body.cine #ed #side,body.cine #ed #bas{display:none}
+body.cine #ed .mid{justify-content:center!important;align-items:center}

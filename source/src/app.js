@@ -149,7 +149,7 @@ function renderSide() {
   if (!F) return; if (!BR()) br = null; const it = SEL(), b = BR(), ed = $('#ed'), croix = `<button class="btn rond" data-a="pan-fin" aria-label="Fermer">${ic('fermer')}</button>`, retour = `<button class="btn rond" data-a="pan-retour" aria-label="Revenir">${ic('gauche')}</button>`; let body = '', foot = '', head = '', cur = '';
   if (it || b) pan = null; else if (avecNext && !pan) pan = 'qui'; const ouvert = !!(it || b || pan), note = avecNext ? `<div class="ensemble">${ic('brique')}<span>Cette brique se jouera <b>en même temps</b>.</span><button class="btn" data-a="avec-non">Annuler</button></div>` : '';
   if (b) {
-    const i = S().bricks.indexOf(b), q = quiDe(b); cur = 'b' + b.id; head = `<div class="who k-${KB[b.k][0]}">${ic(KB[b.k][1])}<b class="titre">${esc(libelle(b))}</b><button class="btn rond" data-a="rejouer" aria-label="Revoir">${ic('lire')}</button>${croix}</div>`; body = pBrique(b, q, i);
+    const i = S().bricks.indexOf(b), q = quiDe(b); cur = 'b' + b.id; head = `<div class="who k-${KB[b.k][0]}">${ic(KB[b.k][1])}<b class="titre">${esc(libelle(b))}</b><button class="btn rond" data-a="rejouer" aria-label="Revoir">${ic('lire')}</button>${croix}</div>`; body = `<button class="btn go w dici" data-a="dici">${ic('lire')}Lire le film à partir d'ici</button>` + pBrique(b, q, i);
     foot = `<div class="foot"><button class="btn go" data-a="suite">${ic('plus')}Ensuite</button><button class="btn sun" data-a="avec-oui">${ic('plus')}En même temps</button></div>`;
   } else if (it) {
     if (bi === 0 && bfin() && itab === 'briques' && !cat) itab = 'depart'; cur = it.uid + itab + cat; const p = estPerso(it), racine = itab !== 'depart' && !cat, nom = `<b class="titre">${esc(cat ? FAM[cat][1] : itab === 'depart' ? nomDe(it) + ', au départ' : nomDe(it))}</b>`;
@@ -325,11 +325,25 @@ async function lire(o = {}) {
   if (lect !== 'prep') return;
   if (o.compte) for (const n of [3, 2, 1]) { $('#compte').style.display = 'flex'; $('#compte').textContent = n; await sleep(900); } $('#compte').style.display = 'none';
   const film = clone(F); if (o.subs) film.subs = true; if (o.from == null) o.from = 0; if (o.only) film.scenes = film.scenes.slice(0, o.from + 1);
-  const L = new Lecteur(film, st, Object.assign({}, o, { onEnd: f => { o.avant?.(f); lect = null; try { wake?.release(); } catch (e) { } document.body.classList.remove('cine', 'discret'); st.width = 1600; st.height = 900; fit(); drawThumbs(true); o.onEnd?.(f); } }));
-  await L.prepare(); if (lect !== 'prep') return; lect = L; L.start(); return L;
+  const L = new Lecteur(film, st, Object.assign({}, o, { suivre: o.dest || o.discret ? null : suivreLecture, onEnd: f => { o.avant?.(f); lect = null; try { wake?.release(); } catch (e) { } document.body.classList.remove('cine', 'discret', 'barre', 'cache'); st.width = 1600; st.height = 900; fit(); drawThumbs(true); o.onEnd?.(f); } }));
+  await L.prepare(); if (lect !== 'prep') return; lect = L; L.start(); if (!o.dest && !o.discret) montrerBarre(); return L;
 }
-function arreter() { if (lect === 'prep') { lect = null; document.body.classList.remove('cine', 'discret'); $('#stage').width = 1600; $('#stage').height = 900; fit(); } else lect?.stop(false); }
-stg.addEventListener('click', () => { if (lect && document.body.classList.contains('discret')) document.body.classList.remove('discret'); });
+function arreter() { if (lect === 'prep') { lect = null; document.body.classList.remove('cine', 'discret', 'barre', 'cache'); $('#stage').width = 1600; $('#stage').height = 900; fit(); } else lect?.stop(false); }
+stg.addEventListener('click', () => { if (!lect) return; if (document.body.classList.contains('discret')) document.body.classList.remove('discret'); else if (document.body.classList.contains('barre')) reveil(); });
+/* ---------- Barre de progression ---------- */
+let bTire = false, bVu = 0, bCle = '';
+const mmss = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0'), reveil = () => { bVu = Date.now(); document.body.classList.remove('cache'); };
+function montrerBarre() { const T = lect.plan.total; bCle = ''; $('#lcrep').innerHTML = lect.plan.filter(m => !m.n && m.t).map(m => `<i style="left:${m.t / T * 100}%"></i>`).join(''); document.body.classList.add('barre'); reveil(); }
+function suivreLecture(L) {
+  if (!L.plan || !document.body.classList.contains('barre')) return; const T = L.plan.total, t = L.temps, c = mmss(t) + L.pause + L.mo; if (!bTire) $('#lcfait').style.width = t / T * 100 + '%'; $('#lcrond').style.left = $('#lcfait').style.width;
+  if (c !== bCle) { bCle = c; $('#lct').textContent = mmss(t) + ' / ' + mmss(T); $('#lcpause').innerHTML = ic(L.pause ? 'lire' : 'pause'); $('#lcpause').setAttribute('aria-label', L.pause ? 'Continuer' : 'Pause'); $('#lcpiste').setAttribute('aria-valuenow', Math.round(t / T * 100)); }
+  if (!L.pause && !bTire && Date.now() - bVu > 3500) { const s = stg.getBoundingClientRect(), b = $('#lecture').getBoundingClientRect(); if (s.bottom > b.top + 4) document.body.classList.add('cache'); } // la barre ne s'efface que si elle couvre l'image
+}
+const allerVers = d => { if (!lect?.plan) return; reveil(); lect.aller(d < 0 && lect.temps - lect.plan[lect.mo].t > 1.5 && !lect.pause ? lect.mo : lect.mo + d); }, pauseLecture = v => { if (!lect?.plan) return; reveil(); lect.pauser(v ?? !lect.pause); };
+{ const p = $('#lcpiste'); let avant = false; const vise = e => { const r = p.getBoundingClientRect(), P = lect.plan, x = clamp((e.clientX - r.left) / r.width, 0, 1), t = x * P.total; let k = P.length - 1; while (k && P[k].t > t) k--; $('#lcfait').style.width = x * 100 + '%'; if (k !== lect.mo) lect.aller(k); reveil(); };
+  p.addEventListener('pointerdown', e => { if (!lect?.plan || bTire) return; e.preventDefault(); bTire = e.pointerId + 1; try { p.setPointerCapture(e.pointerId); } catch (x) { } avant = !!lect.pause; lect.pauser(true); vise(e); });
+  p.addEventListener('pointermove', e => { if (bTire === e.pointerId + 1 && lect?.plan) vise(e); });
+  const fin = e => { if (bTire !== e.pointerId + 1) return; bTire = false; if (lect?.plan && !avant) lect.pauser(false); }; p.addEventListener('pointerup', fin); p.addEventListener('pointercancel', fin); }
 async function exporter() {
   const mimes = ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'], st = $('#stage'), mt = window.MediaRecorder && mimes.find(m => MediaRecorder.isTypeSupported(m));
   if (!mt || !st.captureStream) { closeModal(); return toast("Cet appareil ne sait pas créer la vidéo ici. Utilise plutôt « Filmer l'écran ».", 5000); }
@@ -357,23 +371,36 @@ function dlgDire() { const it = dl.uid && itemIn(S(), dl.uid), y = $('.dlg')?.sc
 
 /* ---------- Enregistrer sa voix ---------- */
 let rc = null;
+async function ouvrirMicro() { // la session audio passe en mode micro AVANT la demande, sinon l'iPad coupe le micro
+  const net = { echoCancellation: true, noiseSuppression: true, autoGainControl: true }; let err; audioMode('play-and-record');
+  for (const [audio, mode] of [[net], [true, 'auto']]) { if (mode) { audioMode(mode); await sleep(300); } try { return await navigator.mediaDevices.getUserMedia({ audio }); } catch (e) { err = e; if (e.name === 'NotAllowedError') break; } } throw err;
+}
 async function enregistrer(u, b = null) {
-  unlock(); rc = { u, b, k: uid() }; const me = rc; let stream; audioMode('play-and-record');
-  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast('Le micro ne marche pas ici. Ouvre la page avec son adresse https dans Safari.', 6000);
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); } catch (e) { return toast("Il faut autoriser le micro pour enregistrer ta voix.", 5000); }
-  me.stream = stream; const fin = () => { me.dead = true; clearInterval(me.iv); try { if (me.mr?.state === 'recording') me.mr.stop(); } catch (e) { } stream.getTracks().forEach(t => t.stop()); try { me.src?.stop(); } catch (e) { } audioMode('playback'); };
-  modal(`<h1>Prépare-toi</h1><div class="mic" id="micn">3</div><div class="acts"><button class="btn" data-a="fermer">Annuler</button></div>`, false, fin);
+  if (!navigator.mediaDevices?.getUserMedia) return toast('Le micro ne marche pas ici. Ouvre la page avec son adresse https dans Safari.', 6000);
+  rc?.fin?.(); anim = null; taire(); taireEd(); essaiM?.stop(); clearInterval(essaiT); refaireAC(); // rien ne doit jouer pendant qu'on ouvre le micro
+  const me = rc = { u, b, k: uid(), pcm: [], bits: [], pic: 0 }; let stream;
+  try { stream = await ouvrirMicro(); } catch (e) { audioMode('playback'); return modal(`<h1>Le micro ne s'ouvre pas</h1>${e.name === 'NotAllowedError' ? `<p>L'iPad refuse le micro à cette page.</p><p>Un adulte peut l'autoriser dans Réglages, Apps, Safari, Micro : « Autoriser ». Ensuite, ferme cette page et rouvre-la.</p>` : `<p>Ferme les autres applications qui utilisent le micro, puis recommence.</p>`}<p class="hint">Pour un adulte : ${esc(e.name)}, ${esc(e.message)}</p><div class="acts"><button class="btn" data-a="fermer">Fermer</button><button class="btn hot" data-a="rec-refaire">${ic('micro')}Recommencer</button></div>`); }
+  const piste = stream.getAudioTracks()[0], C = window.AudioContext || window.webkitAudioContext, ac = me.ac = new C(); let coupe = false;
+  /* Deux prises en parallèle : le son brut et l'enregistreur du navigateur. Sur certains iPad, l'un des deux reste muet. */
+  const src = ac.createMediaStreamSource(stream), sp = ac.createScriptProcessor(4096, 1, 1), zero = ac.createGain(); zero.gain.value = 0; src.connect(sp); sp.connect(zero); zero.connect(ac.destination); ac.resume().catch(() => { });
+  let niv = 0; sp.onaudioprocess = e => { const d = e.inputBuffer.getChannelData(0); let m = 0; for (const x of d) m = Math.max(m, Math.abs(x)); niv = m; if (me.rec) { me.pic = Math.max(me.pic, m); me.pcm.push(new Float32Array(d)); } };
+  const fermer = me.fin = () => { if (coupe) return; coupe = true; me.dead = true; me.rec = false; clearInterval(me.iv); sp.onaudioprocess = null; try { if (me.mr?.state === 'recording') me.mr.stop(); } catch (e) { } try { src.disconnect(); sp.disconnect(); } catch (e) { } stream.getTracks().forEach(t => t.stop()); ac.close().catch(() => { }); audioMode('playback'); };
+  modal(`<h1>Prépare-toi</h1><div class="mic" id="micn">3</div><div class="acts"><button class="btn" data-a="fermer">Annuler</button></div>`, false, fermer);
   for (const n of [3, 2, 1]) { if (me.dead) return; $('#micn').textContent = n; await sleep(800); } if (me.dead) return;
-  modalClose = null; modal(`<h1>Parle maintenant</h1><div class="mic" id="micn">${ic('micro')}</div><div class="bar"><i id="micb"></i></div><p style="text-align:center" id="mict">0 s</p><div class="acts"><button class="btn hot" style="min-height:92px" data-a="rec-stop">${ic('stop')}J'ai fini</button></div>`, false, fin);
-  const mt = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(m => MediaRecorder.isTypeSupported(m)), bits = []; me.mr = new MediaRecorder(stream, mt ? { mimeType: mt } : {});
-  const an = AC.createAnalyser(), src = AC.createMediaStreamSource(stream), buf = new Uint8Array(an.fftSize); src.connect(an); const t0 = Date.now();
-  me.iv = setInterval(() => { an.getByteTimeDomainData(buf); let m = 0; for (const x of buf) m = Math.max(m, Math.abs(x - 128)); if ($('#micb')) { $('#micb').style.width = Math.min(100, m * 1.6) + '%'; $('#mict').textContent = Math.floor((Date.now() - t0) / 1000) + ' s'; } if (Date.now() - t0 > 60000) me.mr.state === 'recording' && me.mr.stop(); }, 90);
-  me.mr.ondataavailable = e => bits.push(e.data);
-  me.mr.onstop = async () => {
-    clearInterval(me.iv); src.disconnect(); stream.getTracks().forEach(t => t.stop()); audioMode('playback'); if (me.dead) return; let r = null; try { r = await nettoyer(new Blob(bits, { type: me.mr.mimeType })); } catch (e) { } if (me.dead) return; modalClose = null;
-    if (!r) { modal(`<h1>Je n'ai rien entendu</h1><p>Parle plus près du micro et recommence.</p><div class="acts"><button class="btn" data-a="fermer">Annuler</button><button class="btn hot" data-a="rec-refaire">${ic('micro')}Recommencer</button></div>`); return; }
+  modalClose = null; modal(`<h1>Parle maintenant</h1><div class="mic" id="micn">${ic('micro')}</div><div class="bar"><i id="micb"></i></div><p style="text-align:center" id="mict">0 s</p><div class="acts"><button class="btn hot" style="min-height:92px" data-a="rec-stop">${ic('stop')}J'ai fini</button></div>`, false, fermer);
+  try { const mt = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(m => MediaRecorder.isTypeSupported(m)); me.mr = new MediaRecorder(stream, mt ? { mimeType: mt } : {}); me.mr.ondataavailable = e => e.data.size && me.bits.push(e.data); me.mr.start(1000); } catch (e) { me.mr = null; }
+  me.rec = true; const t0 = Date.now();
+  me.stop = async () => {
+    if (!me.rec) return; me.rec = false; const duree = (Date.now() - t0) / 1000, mr = me.mr, info = `${piste.muted ? 'micro coupé par l\'iPad' : piste.readyState === 'live' ? 'micro ouvert' : 'micro fermé'}, son ${ac.state}, ${me.pcm.length} blocs, niveau ${(me.pic * 100).toFixed(1)}`, sr = ac.sampleRate;
+    if (mr && mr.state !== 'inactive') await Promise.race([new Promise(r => { mr.onstop = r; try { mr.stop(); } catch (e) { r(); } }), sleep(2500)]);
+    const annule = me.dead; fermer(); if (annule) return; let r = null, ko = 0;
+    try { const x = new Blob(me.bits, { type: mr?.mimeType || '' }); ko = Math.round(x.size / 1024); if (x.size) { const d = await decoder(x); if (d.duration > duree * .6) r = await nettoyer(d); } } catch (e) { }
+    if (!r && me.pcm.length) try { r = await nettoyer(assembler(me.pcm, sr)); } catch (e) { } me.pcm = me.bits = []; if (rc !== me) return; modalClose = null;
+    if (!r) return modal(`<h1>Je n'ai rien entendu</h1><p>Parle plus près du micro et recommence.</p><p class="hint">Pour un adulte : ${esc(info)}, ${ko} Ko.</p><div class="acts"><button class="btn" data-a="fermer">Annuler</button><button class="btn hot" data-a="rec-refaire">${ic('micro')}Recommencer</button></div>`);
     me.r = r; modal(`<h1>Ta voix est enregistrée</h1><div class="acts"><button class="btn sun" data-a="rec-play">${ic('lire')}Écouter</button><button class="btn" data-a="rec-again">${ic('micro')}Recommencer</button><button class="btn go" data-a="rec-ok">${ic('ok')}Garder</button></div><button class="btn del" data-a="fermer">Jeter</button>`, false, () => { try { me.src?.stop(); } catch (e) { } });
-  }; me.mr.start();
+  };
+  piste.onended = () => me.stop();
+  me.iv = setInterval(() => { const t = (Date.now() - t0) / 1000; if (ac.state !== 'running') ac.resume().catch(() => { }); if ($('#micb')) { $('#micb').style.width = Math.min(100, niv * 200) + '%'; $('#mict').textContent = Math.floor(t) + ' s' + (t > 3 && me.pic < .004 ? ' : je n\'entends rien pour le moment' : ''); } if (t > 60) me.stop(); }, 90);
 }
 async function jouerBuf(ab) { unlock(); const b = await AC.decodeAudioData(ab.slice(0)), n = AC.createBufferSource(); n.buffer = b; n.connect(AC.destination); n.start(); return n; }
 
@@ -474,7 +501,8 @@ const A = {
   livrer: async () => { const p = pret; let ok = false; if (navigator.canShare?.({ files: [p.file] }) && (navigator.maxTouchPoints > 1)) { try { await navigator.share({ files: [p.file] }); ok = true; } catch (e) { if (e.name === 'AbortError') return; } } if (!ok) { const a = document.createElement('a'); a.href = p.url; a.download = p.nom; document.body.append(a); a.click(); a.remove(); } p.done?.(); closeModal(); toast("C'est enregistré."); },
   renommer: async () => { const t = await demanderTexte('Le titre du film', F.title); if (t) mod(() => F.title = t); },
   annuler: () => { if (!undo.length) return; finChemin(false); anim = null; const f = JSON.parse(undo.pop()), n = F.scenes[si]?.bricks.length; films.set(f.id, f); F = f; si = Math.min(si, F.scenes.length - 1); if (!SEL()) sel = null; if (!BR()) { br = null; bi = bi === 0 && n === bfin() ? 0 : bfin(); } else bi = S().bricks.indexOf(BR()) + 1; edited(true); renderSide(); },
-  regarder: () => { finChemin(false); br = null; sel = null; pan = null; renderSide(); lire(); }, voirscene: () => { finChemin(false); lire({ from: si, only: true }); }, stop: arreter,
+  regarder: () => { finChemin(false); br = null; sel = null; pan = null; renderSide(); lire(); }, voirscene: () => { finChemin(false); lire({ from: si, only: true }); }, stop: arreter, 'lc-pause': () => pauseLecture(), 'lc-av': () => allerVers(-1), 'lc-ap': () => allerVers(1),
+  dici: () => { const L = S().bricks, i = L.indexOf(BR()); if (i < 0) return; finChemin(false); lire({ from: si, debut: gDebut(L, i) }); },
   video: () => { br = sel = pan = null; renderSide(); const syn = F.scenes.some(s => s.bricks.some(l => l.kind === 'synth')); modal(`<h1>Créer une vidéo</h1><p>Le film se joue une fois pendant que la vidéo se fabrique. Ne ferme pas la page.</p>${syn ? "<p><b>Ton film utilise les voix de l'iPad.</b> Elles ne peuvent pas entrer dans la vidéo : elles seront remplacées par des bulles. Pour garder ces voix, choisis « Filmer l'écran ».</p>" : ''}<div class="acts"><button class="btn go" data-a="exporter">${ic('film')}Créer la vidéo</button><button class="btn sun" data-a="filmer">${ic('camera')}Filmer l'écran</button></div><button class="btn" data-a="fermer">Annuler</button>`); },
   exporter, filmer: () => modal(`<h1>Filmer l'écran de l'iPad</h1><p>1. Ouvre le centre de contrôle : glisse depuis le coin en haut à droite.</p><p>2. Touche le bouton rond d'enregistrement de l'écran, puis reviens ici.</p><p>3. Touche « Lancer le film ». Il commence après 3, 2, 1.</p><p>4. À la fin, touche le voyant rouge en haut de l'écran. La vidéo est dans Photos.</p><p class="hint">Si le bouton n'est pas là, un parent peut l'ajouter dans Réglages, Centre de contrôle.</p><div class="acts"><button class="btn" data-a="fermer">Annuler</button><button class="btn go" data-a="filmer-go">${ic('lire')}Lancer le film</button></div>`),
   'filmer-go': () => { closeModal(); sel = null; lire({ compte: true, discret: true }); },
@@ -526,7 +554,7 @@ const A = {
   bruits: d => mod(() => F.bruits = d.v === '1'),
   'dl-ecouter': () => { dl.text = $('#dltxt').value; essaiVoix(dl); },
   'dl-ok': () => { const t = $('#dltxt').value.trim(); if (!t) return toast("Écris d'abord quelque chose."); dl.text = t; delete dl.regle; closeModal(); if (dl.kind === 'synth') { const it = dl.uid && itemIn(S(), dl.uid); (F.voix ||= {})[it ? it.ref.k + (it.ref.id || it.ref.a || '') : 'narrateur'] = clone(dl.v); } const b = dl.id && S().bricks.find(x => x.id === dl.id); if (b) { br = b.id; changer(b => Object.assign(b, dl)); } else { const o = clone(dl); delete o.id; poser(o); } },
-  enreg: d => { modalClose = null; enregistrer(sel || null); }, 'rec-refaire': () => { const { u, b } = rc; modalClose = null; enregistrer(u, b); }, 'rec-stop': () => rc?.mr?.state === 'recording' && rc.mr.stop(), 'rec-play': async () => { try { rc.src?.stop(); } catch (e) { } rc.src = await jouerBuf(rc.r.buf); }, 'rec-again': () => { const { u, b } = rc; closeModal(); enregistrer(u, b); },
+  enreg: d => { modalClose = null; enregistrer(sel || null); }, 'rec-refaire': () => { const { u, b } = rc; modalClose = null; enregistrer(u, b); }, 'rec-stop': () => rc?.stop?.(), 'rec-play': async () => { try { rc.src?.stop(); } catch (e) { } rc.src = await jouerBuf(rc.r.buf); }, 'rec-again': () => { const { u, b } = rc; closeModal(); enregistrer(u, b); },
   'rec-ok': async () => { const r = rc; closeModal(); const a = await saveBlob(r.r.buf, 'audio/wav'); if (r.b && S().bricks.some(x => x.id === r.b)) { br = r.b; changer(b => { b.a = a; b.dur = r.r.dur; }, true); } else poser({ k: 'say', uid: r.u, kind: 'rec', a, dur: r.r.dur, text: '' }, true); toast('Ta voix est dans la scène.'); },
   creerperso: () => { const c = { id: uid(), updated: 0, cfg: clone(PERSOS.lili) }; chars.set(c.id, c); touch('chars', c); atCat = 'modele'; atelier(c); }, modifperso: d => { const c = fiche(d.v); if (!c) return; atCat = 'style'; atelier(c); },
   nommer: async d => { const f = chars.get(d.v)?.cfg || PERSOS[d.v.slice(2)], t = await demanderTexte('Comment s\'appelle-t-il ?', f.name, 'Écris son nom', f.name ? 'Annuler' : 'Plus tard'); if (!t) return; const c = fiche(d.v); c.cfg.name = t.slice(0, 40); touch('chars', c); if (vue === 'ho') renderHome(); else if (vue === 'ed') { renderSide(); renderTiroir(); } },
@@ -563,9 +591,9 @@ function applyPrefs() { document.body.className = document.body.className.replac
 function ouvrir(f) { F = f; si = 0; bi = bfin(); br = null; sel = null; anim = null; undo = []; pan = null; cat = null; itab = 'briques'; dock = f.scenes[0].bricks.length ? 'hist' : 'persos'; avecNext = false; show('ed'); }
 let lastTap = [null, 0];
 document.addEventListener('click', e => {
-  const b = e.target.closest?.('[data-a]'); if (!b || b.disabled) return; const d = b.dataset, key = d.a + (d.v || '') + (d.i || ''), rep = /-(pitch|rate)$|annuler$|rejouer/.test(d.a) ? 0 : prefs.repet;
+  const b = e.target.closest?.('[data-a]'); if (!b || b.disabled) return; const d = b.dataset, key = d.a + (d.v || '') + (d.i || ''), rep = /-(pitch|rate)$|annuler$|rejouer|^lc-a/.test(d.a) ? 0 : prefs.repet;
   if (d.drop && Date.now() - tdBlock < 400) return; if (rep && lastTap[0] === key && Date.now() - lastTap[1] < rep) return; lastTap = [key, Date.now()];
-  if (d.a === 'at-voix' && d.v) return atVoixPresel(d); if (lect && d.a !== 'stop') return; const mf = $('#menufilm') && ['musique', 'subs', 'bruits', 'trans', 'sc-g', 'sc-d', 'sc-copie'].includes(d.a), r = A[d.a]?.(d, b); if (mf) A.menu(); if (r?.catch) r.catch(x => { console.error(x); toast('Oups, ça n\'a pas marché. Réessaie.'); });
+  if (d.a === 'at-voix' && d.v) return atVoixPresel(d); if (lect && d.a !== 'stop' && !d.a.startsWith('lc-')) return; const mf = $('#menufilm') && ['musique', 'subs', 'bruits', 'trans', 'sc-g', 'sc-d', 'sc-copie'].includes(d.a), r = A[d.a]?.(d, b); if (mf) A.menu(); if (r?.catch) r.catch(x => { console.error(x); toast('Oups, ça n\'a pas marché. Réessaie.'); });
 });
 document.addEventListener('change', async e => {
   const t = e.target;
@@ -574,7 +602,7 @@ document.addEventListener('change', async e => {
   if (t.dataset.c === 'dl-uri') { dl.text = $('#dltxt').value; regleVoix(dl.v, 'uri', t.value); essaiVoix(dl); } if (t.dataset.c === 'at-uri') { regleVoix(AT.cfg.voice, 'uri', t.value); touch('chars', AT); A['at-voix'](); }
 });
 document.addEventListener('keydown', e => {
-  const inTxt = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName); if (e.key === 'Escape') { if (lect) return arreter(); if ($('#modal').classList.contains('show') && !rc?.mr?.state?.startsWith('rec')) return closeModal(); }
+  const inTxt = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName); if (lect?.plan && document.body.classList.contains('barre')) { const f = { ' ': () => pauseLecture(), ArrowLeft: () => allerVers(-1), ArrowRight: () => allerVers(1) }[e.key]; if (f) { e.preventDefault(); return f(); } } if (e.key === 'Escape') { if (lect) return arreter(); if ($('#modal').classList.contains('show') && !rc?.rec) return closeModal(); }
   if (e.key === 'Enter' && e.target.id === 'asktxt') return askOK?.(true); if (inTxt || vue !== 'ed' || lect || $('#modal').classList.contains('show')) return;
   if ((e.metaKey || e.ctrlKey) && e.key === 'z') { e.preventDefault(); return A.annuler(); } const k = { ArrowLeft: 'g', ArrowRight: 'd', ArrowUp: 'h', ArrowDown: 'b' }[e.key]; if (k && viseFleches()) { e.preventDefault(); if (!e.repeat) check(); bouge(k); edited(); }
   if ((e.key === 'Delete' || e.key === 'Backspace') && (BR() || SEL())) { e.preventDefault(); BR() ? A['br-del']() : A.enlever(); }

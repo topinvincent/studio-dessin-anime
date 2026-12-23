@@ -64,6 +64,7 @@ function unlock(voixDirecte) { // à appeler dans un toucher
   if (AC && AC.state !== 'running') AC.resume().catch(() => { });
   if (window.speechSynthesis && !speechOK && !voixDirecte) { try { const u = new SpeechSynthesisUtterance('a'); u.volume = 0; u.rate = 2; u.lang = 'fr-FR'; speechSynthesis.speak(u); speechOK = true; } catch (e) { } }
 }
+function refaireAC() { const a = AC; AC = null; try { a?.close()?.catch?.(() => { }); } catch (e) { } } // après le micro, l'iPad peut laisser l'ancien contexte muet : le prochain toucher en crée un neuf
 function envelope(b) { const d = b.getChannelData(0), n = Math.floor(b.sampleRate / 30), out = []; let mx = .001; for (let i = 0; i < d.length; i += n) { let s = 0, e = Math.min(d.length, i + n); for (let j = i; j < e; j++) s += d[j] * d[j]; const r = Math.sqrt(s / (e - i)); out.push(r); if (r > mx) mx = r; } return out.map(v => clamp((v / mx - .12) * 1.5, 0, 1)); }
 async function loadSon(id) {
   if (sons.has(id)) return sons.get(id); const b = await DB.get('blobs', id); if (!b || !AC) return null;
@@ -74,8 +75,11 @@ function wav(d, sr) {
   w(0, 'RIFF'); v.setUint32(4, 36 + d.length * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, d.length * 2, true);
   for (let i = 0; i < d.length; i++) v.setInt16(44 + i * 2, clamp(d[i], -1, 1) * 32767, true); return b;
 }
-async function nettoyer(blob) { // mono, silences coupés, volume remonté
-  const src = await AC.decodeAudioData(await blob.arrayBuffer()), sr = 24000, OC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+const horsLigne = (n, sr) => new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, n, sr);
+const decoder = async blob => horsLigne(1, 44100).decodeAudioData(await blob.arrayBuffer());
+function assembler(l, sr) { let n = 0; for (const x of l) n += x.length; const b = horsLigne(1, sr).createBuffer(1, Math.max(1, n), sr), d = b.getChannelData(0); n = 0; for (const x of l) { d.set(x, n); n += x.length; } return b; }
+async function nettoyer(src) { // mono, silences coupés, volume remonté
+  const sr = 24000, OC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   const oc = new OC(1, Math.max(1, Math.ceil(src.duration * sr)), sr), n = oc.createBufferSource(); n.buffer = src; n.connect(oc.destination); n.start();
   const d = (await oc.startRendering()).getChannelData(0); let pk = 0; for (const x of d) pk = Math.max(pk, Math.abs(x));
   if (pk < .004) return null; const th = pk * .06; let a = 0, z = d.length - 1; while (a < z && Math.abs(d[a]) < th) a++; while (z > a && Math.abs(d[z]) < th) z--;

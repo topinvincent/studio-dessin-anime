@@ -175,17 +175,38 @@ function drawBulle(c, sc, b, S, cam) {
 /* la ligne de son : chaque son est accroché à une brique (at), ou au début de la scène (at vide) */
 const sonsEn = (sc, ids) => (sc.sons || []).filter(s => ids ? ids.includes(s.at) : !s.at || !sc.bricks.some(b => b.id === s.at));
 const nuitEn = S => S.meteo === 'nuit';
+const leadB = s => s.bricks.length ? .5 : 2.4;
+function dureeDire(b, auto) { if (b.kind === 'rec') return (sons.get(b.a)?.buf.duration || b.dur || 1) / (V_RATE[b.emo] || 1) + .15; if (b.kind === 'synth') return dureeDite(b.text, b.v, b.emo) + (auto && b.uid && EMO[b.emo]?.avant ? EMO[b.emo].dur : 0); return clamp((b.text || '').length / 13 + 1.2, 1.8, 12); }
+/* le film découpé en moments, avec leur durée estimée : sert à la barre de progression */
+function planDuFilm(film, de, a) {
+  const auto = film.bruits !== false, l = []; let t = 0;
+  for (let i = de; i <= a; i++) {
+    const s = film.scenes[i], S = etat0(s), B = s.bricks; let n = 0, av = leadB(s) + (i > de && s.trans !== 'coupe' ? .8 : 0);
+    do { let z = n, d = .08; if (B.length) { do z++; while (B[z]?.avec); const g = B.slice(n, z); d = Math.max(...g.map(b => b.k === 'say' ? dureeDire(b, auto) + .25 : dureeB(b, S) + .08)); g.forEach(b => appliquer(S, b)); } if (z >= B.length) d += .9; l.push({ i, n, t, d: av + d }); t += av + d; av = 0; n = z; } while (n < B.length);
+  }
+  l.total = t; return l;
+}
 class Lecteur { // o : {from, only, debut, fin, dest, muet, onEnd}
   constructor(film, canvas, o = {}) { Object.assign(this, { film, cv: canvas, c: canvas.getContext('2d'), o, i: o.from || 0, last: o.only ? o.from : film.scenes.length - 1, dead: false }); }
   async prepare() { for (const s of this.film.scenes) { for (const b of s.bricks) if (b.kind === 'rec') try { await loadSon(b.a); } catch (e) { } for (const x of [s.bg.a, ...s.items.map(i => i.ref.a)]) if (x) { imgOf(x); await imgs.get(x).p; } } }
   start() {
     this.dests = AC ? [AC.destination] : []; if (this.o.dest) this.dests.push(this.o.dest); this.mus = new Musique(this.film.music, this.dests); this.amb = new Ambiance(this.dests); this.auto = this.film.bruits !== false; this.br = new Bruiteur(this.dests); this.pas = new Map(); this.snap = document.createElement('canvas'); this.snap.width = this.cv.width; this.snap.height = this.cv.height;
-    this.t0 = this.tp = performance.now(); this.enter(this.t0); const f = n => { if (this.dead) return; try { this.frame(n); } catch (e) { console.error(e); return this.stop(); } this.raf = requestAnimationFrame(f); }; this.raf = requestAnimationFrame(f);
+    this.plan = planDuFilm(this.film, this.o.only ? this.i : 0, this.last); this.t0 = this.tp = performance.now(); this.enter(this.t0, this.o.debut || 0); this.moment(Math.max(0, this.plan.findIndex(m => m.i === this.i && m.n === (this.o.debut || 0)))); const f = n => { if (this.dead) return; try { if (!this.pause) this.frame(n); this.o.suivre?.(this); } catch (e) { console.error(e); return this.stop(); } this.raf = requestAnimationFrame(f); }; this.raf = requestAnimationFrame(f);
   }
-  enter(now) {
-    const s = this.sc = this.film.scenes[this.i], first = this.i === (this.o.from || 0), n = first ? this.o.debut || 0 : 0; this.s0 = now; this.S = etatApres(s, n); this.bi = n; this.run = []; this.vit = 0; this.vues = new Map(); this.pas.clear(); const am = s.sons?.filter(x => x.k === 'amb') || []; let v = sonsEn(s).find(x => x.k === 'amb')?.v; for (let j = 0; j < n; j++) v = am.find(x => x.at === s.bricks[j].id)?.v || v; this.ambi = v || null; this.reglerAmb(); if (!n) this.effets(sonsEn(s));
+  /* se déplacer dans le film */
+  moment(k) { this.mo = k; this.tm = performance.now(); }
+  get temps() { const m = this.plan[this.mo]; return m ? m.t + Math.min(m.d, this.pause ? 0 : (performance.now() - this.tm) / 1000) : 0; }
+  aller(k) {
+    k = clamp(k, 0, this.plan.length - 1); const m = this.plan[k]; for (const r of this.run) try { r.src?.stop(); } catch (e) { } this.run = []; taire(); this.br.fin(); this.br.fin(); this.i = m.i; this.enter(performance.now(), m.n); this.moment(k); if (this.pause) this.figer();
+  }
+  figer() { const c = this.c, k = this.cv.width / W; c.setTransform(k, 0, 0, k, 0, 0); c.globalAlpha = 1; rendre(c, this.sc, copie(this.S), { t: 0, mouths: {}, dits: {}, vues: new Map(), cam: true, bulle: null }); }
+  pauser(oui) { // la voix de l'iPad ne sait pas reprendre au milieu d'un mot : on reprend au début du moment
+    if (this.dead || !!this.pause === oui) return; if (oui) { this.pause = true; for (const r of this.run) try { r.src?.stop(); } catch (e) { } this.run = []; taire(); AC?.suspend?.().catch?.(() => { }); } else { this.pause = false; AC?.resume?.().catch?.(() => { }); this.aller(this.mo); }
+  }
+  enter(now, de = null) {
+    const s = this.sc = this.film.scenes[this.i], first = de != null, n = de || 0; this.s0 = now; this.S = etatApres(s, n); this.bi = n; this.run = []; this.vit = 0; this.vues = new Map(); this.pas.clear(); const am = s.sons?.filter(x => x.k === 'amb') || []; let v = sonsEn(s).find(x => x.k === 'amb')?.v; for (let j = 0; j < n; j++) v = am.find(x => x.at === s.bricks[j].id)?.v || v; this.ambi = v || null; this.reglerAmb(); if (!n) this.effets(sonsEn(s));
     if (this.auto && !first && s.trans === 'volet') this.br.joue('fouet');
-    this.trans = first ? 'coupe' : s.trans && s.trans !== 'auto' ? s.trans : 'fondu'; this.td = this.trans === 'coupe' ? 0 : .8; if (this.td) this.snap.getContext('2d').drawImage(this.cv, 0, 0); this.next = this.td + (s.bricks.length ? .5 : 2.4); this.finS = null;
+    this.trans = first ? 'coupe' : s.trans && s.trans !== 'auto' ? s.trans : 'fondu'; this.td = this.trans === 'coupe' ? 0 : .8; if (this.td) this.snap.getContext('2d').drawImage(this.cv, 0, 0); this.next = this.td + (n ? .1 : leadB(s)); this.finS = null; if (!first) this.moment(this.plan.findIndex(m => m.i === this.i));
   }
   reglerAmb() { this.amb.choisir(this.ambi || (this.auto && ambDuDecor(this.sc.bg, nuitEn(this.S))) || null, !this.ambi); }
   effets(l) { for (const s of l) if (s.k === 'sfx') this.br.joue(s.v); else { this.ambi = s.v; this.reglerAmb(); } }
@@ -208,7 +229,7 @@ class Lecteur { // o : {from, only, debut, fin, dest, muet, onEnd}
   frame(now) {
     const lt = (now - this.s0) / 1000, t = (now - this.t0) / 1000, dt = Math.min(.1, (now - this.tp) / 1000), B = this.sc.bricks, S = this.S; this.tp = now;
     for (const r of [...this.run]) { if (r.attend && lt - r.t0 >= r.attend) { r.attend = 0; this.parole(r, r.b); } if (r.muetFn && !r.on && !r.muet && lt - r.t1 > 1.8) r.muetFn(); if (r.done || lt - r.t0 >= r.D) { if (r.b.kind === 'synth' && !r.done && !r.muet) taire(); appliquer(S, r.b); this.run.splice(this.run.indexOf(r), 1); if (!this.run.length) this.next = lt + (r.b.k === 'say' ? .25 : .08); } }
-    if (!this.run.length && lt >= this.next) { if (this.bi < B.length && (this.o.fin == null || this.bi < this.o.fin)) { const ids = []; do { ids.push(B[this.bi].id); this.lance(B[this.bi++], lt); } while (this.bi < B.length && B[this.bi].avec); this.effets(sonsEn(this.sc, ids)); } else this.finS ??= lt + .9; }
+    if (!this.run.length && lt >= this.next) { if (this.bi < B.length && (this.o.fin == null || this.bi < this.o.fin)) { const ids = [], q = this.plan.findIndex(m => m.i === this.i && m.n === this.bi); if (q > this.mo) this.moment(q); do { ids.push(B[this.bi].id); this.lance(B[this.bi++], lt); } while (this.bi < B.length && B[this.bi].avec); this.effets(sonsEn(this.sc, ids)); } else this.finS ??= lt + .9; }
     const V = copie(S), m = {}, dits = {}; let bulle = null, parle = false;
     for (const r of this.run) { const b = r.b, k = lt - r.t0; if (b.k !== 'say') { animer(V, S, b, k, r.D); continue; } if (b.kind !== 'bulle') parle = true; if (b.uid) this.bouge(r, b, k, m, dits); if (b.text && (b.kind === 'bulle' || r.muet || this.film.subs)) bulle = b; }
     /* décor qui défile : tout le monde avance sur place */
@@ -220,7 +241,7 @@ class Lecteur { // o : {from, only, debut, fin, dest, muet, onEnd}
     if (lt < this.td) { const q = ease(lt / this.td); c.save(); if (this.trans === 'volet') { c.beginPath(); c.rect(W * q, 0, W, H); c.clip(); } else c.globalAlpha = 1 - q; c.drawImage(this.snap, 0, 0, W, H); if (this.trans === 'volet') box(c, W * q, 0, 8, H, '#fff'); c.restore(); }
     if (this.finS != null && lt >= this.finS) { if (this.i >= this.last) return this.stop(true); this.i++; this.enter(now); }
   }
-  stop(fini) { if (this.dead) return; this.dead = true; cancelAnimationFrame(this.raf); for (const r of this.run) try { r.src?.stop(); } catch (e) { } taire(); this.mus?.stop(); this.amb?.stop(); this.br?.stop(); this.o.onEnd?.(!!fini); }
+  stop(fini) { if (this.dead) return; this.dead = true; cancelAnimationFrame(this.raf); if (this.pause) AC?.resume?.().catch?.(() => { }); for (const r of this.run) try { r.src?.stop(); } catch (e) { } taire(); this.mus?.stop(); this.amb?.stop(); this.br?.stop(); this.o.onEnd?.(!!fini); }
 }
 /* ---------- Films de la première version : les anciennes scènes d'un même décor deviennent des briques ---------- */
 function moderniser(f) {

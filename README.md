@@ -6,6 +6,7 @@ Une application web pour créer des dessins animés sans dessiner image par imag
 - Des visages de dessin animé : mâchoire qui tombe, yeux kawaii, hypnotisé, blasé...
 - Des voix avec 20 émotions, des bruitages automatiques et une ligne de son pour les ambiances.
 - Des briques d'action : bouger, parler, changer de visage, zoomer. Elles se suivent ou se jouent en même temps.
+- Une barre de progression pour avancer, reculer et mettre en pause, et la lecture à partir d'une brique.
 - Un atelier de dessin : dessiner au doigt, ou photographier un dessin sur papier, puis le faire marcher et parler.
 - Aucun compte, aucune IA. Les films, voix, photos et dessins restent dans l'appareil.
 

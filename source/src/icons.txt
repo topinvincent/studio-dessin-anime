@@ -54,3 +54,6 @@ gomme|<path d="m8 20-5-5 11-11 7 7-9 9zM8 9l7 7M8 20h13"/>
 pot|<path d="m5 11 7-7 8 8-7 7a2 2 0 0 1-3 0l-5-5a2 2 0 0 1 0-3zM5 12h14M9 7 6 4M21 16c1 2 1.500 3 0 4-1.500-1-1-2 0-4"/>
 
 note|<path d="M9 18V6l11-2v11.5"/><circle cx="6.2" cy="18" r="2.8"/><circle cx="17.2" cy="15.5" r="2.8"/>
+pause|<path d="M8.500 5v14M15.500 5v14" stroke-width="4"/>
+prec|<path d="M19 5v14L9 12z" fill="currentColor"/><path d="M5.500 5v14"/>
+suiv|<path d="M5 5v14l10-7z" fill="currentColor"/><path d="M18.500 5v14"/>
