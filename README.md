@@ -1,0 +1,14 @@
+# Studio Dessin Animé
+
+Une application web pour créer des dessins animés sans dessiner image par image, pensée pour les enfants et pour l'iPad.
+
+- Des personnages, objets et décors peints à la gouache, à glisser sur la scène.
+- Des briques d'action : bouger, parler, changer de visage, zoomer. Elles se suivent ou se jouent en même temps.
+- Un atelier de dessin : dessiner au doigt, ou photographier un dessin sur papier, puis le faire marcher et parler.
+- Aucun compte, aucune IA. Les films, voix, photos et dessins restent dans l'appareil.
+
+## Utiliser sur iPad
+Ouvrir l'adresse du site dans Safari, puis Partager, « Sur l'écran d'accueil ». Passer ensuite toujours par cette icône et faire une sauvegarde de temps en temps, dans Réglages.
+
+## Modifier
+Le code est dans `source/src`. `python3 source/build.py` crée `source/site/`, dont les quatre fichiers sont à copier à la racine.
