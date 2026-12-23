@@ -6,14 +6,35 @@ function resonance() { if (!salle) { const n = AC.sampleRate * 1.6 | 0; salle = 
 
 /* ---------- Musiques ---------- */
 /* m : mélodie sur 32 demi-temps, h : un accord par mesure [décalage, mineur], inst : son de la mélodie, bat : batterie */
+/* Musiques de fond, façon dessin animé japonais. Mélodies originales.
+   a : 8 mesures d'accords [demi-tons, type] ; A et B : la mélodie, une case par croche, « . » tient la note, « - » se tait */
 const _ = null, MUSIQUES = {
   aucune: { n: 'Aucune' },
-  joyeuse: { n: 'Joyeuse', bpm: 126, root: 60, inst: 'xylo', bat: 'pop', pompe: 1, h: [[0], [9, 1], [5], [7]], m: [0, 4, 7, _, 9, 7, 4, _, 9, 12, 16, _, 12, 9, 4, _, 5, 9, 12, _, 14, 12, 9, _, 7, 11, 14, 11, 7, _, 2, _] },
-  douce: { n: 'Douce', bpm: 76, root: 60, inst: 'cloche', nappe: 1, h: [[0], [4, 1], [5], [7]], m: [7, _, 12, _, 16, _, 12, _, 11, _, 7, _, 4, _, _, _, 9, _, 12, _, 17, _, 16, _, 14, _, 11, _, 7, _, _, _] },
-  aventure: { n: 'Aventure', bpm: 138, root: 57, inst: 'cuivre', bat: 'marche', nappe: 1, h: [[0, 1], [8], [3], [10]], m: [0, _, 0, 3, 7, _, 7, _, 8, _, 7, 5, 3, _, _, _, 3, _, 5, 7, 10, _, 12, _, 10, _, 8, 7, 5, _, 2, _] },
-  mystere: { n: 'Mystère', bpm: 84, root: 57, inst: 'cloche', nappe: 1, h: [[0, 1], [0, 1], [1], [0, 1]], m: [0, _, 3, _, 6, _, 3, _, 7, _, _, 6, 3, _, _, _, 1, _, 5, _, 8, _, 5, _, 6, _, 3, _, 0, _, _, _] },
-  cirque: { n: 'Cirque', bpm: 150, root: 60, inst: 'orgue', bat: 'marche', pompe: 1, h: [[0], [7], [7], [0]], m: [7, 6, 7, 6, 7, 9, 7, 4, 5, 4, 5, 4, 5, 7, 5, 2, 2, 4, 5, 7, 9, 11, 14, 11, 12, _, 7, _, 12, _, _, _] },
+  joyeuse: { n: 'Générique', bpm: 168, root: 62, lead: 'synthe', leadB: 'cordes', basse: 'croches', bat: 'rock', gtr: 1, nappe: 1, a: [[5, 'M'], [7, 'M'], [4, 'm'], [9, 'm'], [5, 'M'], [7, 'M'], [0, 'M'], [0, 'M']], b: [[9, 'm'], [5, 'M'], [0, 'M'], [7, 'M'], [9, 'm'], [5, 'M'], [7, 's'], [7, 'M']],
+    A: '12 . 12 11 . 12 14 . 14 . 11 . 7 . 9 11 11 . . 7 . 4 7 . 12 . . . . - 12 14 16 . 16 14 . 12 14 . 14 . 11 . 14 . 16 17 19 . . 16 . 12 . . 14 . 12 . - - 7 9', B: '12 . . 11 12 . 16 . 14 . 12 . . 9 . 12 12 . . 11 12 . 7 . 14 . . . - 7 9 11 12 . . 11 12 . 16 . 17 . 16 . . 14 . 12 14 . . . 16 . . . 14 . . . - - 7 11' },
+  quotidien: { n: 'Tous les jours', bpm: 104, root: 65, swing: .16, lead: 'flute', leadB: 'piano', basse: 'ronde', pno: 'contretemps', bat: 'balai', a: [[0, 'M7'], [9, 'm7'], [2, 'm7'], [7, 'M'], [4, 'm7'], [9, 'm7'], [2, 'm7'], [7, 'M']],
+    A: '7 . 4 . 7 9 . . 12 . 11 9 . 7 . - 5 . 9 . 12 14 . . 11 . . 7 . . - - 11 . 7 . 11 14 . . 12 . 11 12 . 16 . - 14 . 12 9 . 5 . 9 7 . . . . . - -', B: '- - 4 7 11 . 7 . 12 . 9 . 4 . - - - - 5 9 12 . 9 . 14 . 11 . 7 . - - - - 7 11 14 . 11 . 16 . 12 . 9 . - - 9 . 12 . 14 . 12 . 11 . . . 7 . - -' },
+  aventure: { n: 'Aventure', bpm: 142, root: 57, lead: 'cuivre', leadB: 'cordes', basse: 'galop', bat: 'taiko', nappe: 1, a: [[0, 'm'], [8, 'M'], [3, 'M'], [10, 'M'], [0, 'm'], [5, 'm'], [8, 'M'], [7, 'M']],
+    A: '0 . . 7 . . 5 3 8 . 7 . 3 . 5 7 7 . . 10 . . 8 7 5 . 2 . . . 3 5 7 . . 12 . . 10 8 8 . 7 . 5 . 3 5 8 . . 7 . 5 3 . 2 . . . 7 . . .', B: '12 . . . 10 . 12 . 8 . . . 7 . 8 10 10 . . . 7 . 3 7 5 . . . . . 7 8 12 . . . 14 . 15 . 17 . 15 . 14 . 12 . 15 . . . 14 . 12 . 14 . . . 11 . . .' },
+  combat: { n: 'Combat', bpm: 178, root: 64, lead: 'synthe', leadB: 'cuivre', basse: 'croches', bat: 'double', gtr: 2, a: [[0, '5'], [0, '5'], [8, '5'], [10, '5'], [0, '5'], [0, '5'], [1, '5'], [10, '5']],
+    A: '12 - 12 10 12 . 15 . 14 . 12 . 10 . 7 . 8 . 8 7 8 . 12 . 10 . . . 14 . 10 . 12 - 12 10 12 . 15 . 19 . 17 . 15 . 14 . 13 . . 17 . . 13 . 14 . . 10 . 14 . .', B: '7 . . . . . 12 . 10 . 7 . 3 . 5 7 8 . . . . . 12 . 10 . . . 5 . . . 7 . . . . . 12 . 15 . 14 . 12 . 10 . 13 . . . 8 . . . 10 . . . 14 . . .' },
+  douce: { n: 'Émotion', bpm: 72, root: 60, lead: 'piano', leadB: 'cordes', basse: 'ronde', pno: 'arpege', nappe: 2, a: [[5, 'M7'], [7, 'M'], [4, 'm7'], [9, 'm7'], [2, 'm7'], [7, 'M'], [0, 'M'], [0, 'M']],
+    A: '16 . . . 12 . 14 16 14 . . . 11 . 7 . 14 . . 12 11 . 7 . 12 . . . . . 9 11 12 . . 14 16 . 17 . 16 . 14 . . 12 11 . 12 . . . . . . . - - - - 7 . 12 14', B: '19 . . . 17 . 16 . 17 . 14 . . . 14 16 16 . . . 14 . 11 . 12 . . . . . 12 14 17 . . 16 14 . 12 . 14 . . 12 11 . 14 . 12 . . . . . . . . . . . - - 12 14' },
+  japon: { n: 'Vieux Japon', bpm: 80, root: 62, lead: 'flute', leadB: 'koto', basse: 'ronde', pno: 'koto', bat: 'tambour', a: [[0, '5'], [8, '5'], [5, '5'], [0, '5'], [0, '5'], [5, '5'], [1, '5'], [0, '5']],
+    A: '12 . . . 13 12 . . 8 . 7 . . . - - 5 . 7 . 8 . 12 . 7 . . . . . - - 12 . . 17 . . 13 . 12 . . 8 7 . 5 . 7 . 8 7 5 . 1 . 0 . . . . . . .', B: '12 . 13 12 8 . 7 . 8 . 12 8 7 . 5 . 5 7 8 . 12 . 8 7 7 . . . 0 . 5 . 12 . 17 13 12 . 8 . 12 . 8 7 5 . 7 . 1 . 5 . 7 . 8 . 7 . . . 0 . . .' },
+  mystere: { n: 'Mystère', bpm: 86, root: 57, lead: 'koto', leadB: 'flute', basse: 'pouls', nappe: 2, bat: 'coeur', a: [[0, 'm'], [8, 'M'], [1, 'M'], [0, 'm'], [0, 'm'], [8, 'M'], [1, 'M'], [7, 'M']],
+    A: '- - 12 . 15 . 14 . 12 . . . - - 7 8 13 . . . 12 . 8 . 7 . . . . . - - - - 12 . 15 . 19 . 20 . . . 19 . 15 . 17 . 13 . 12 . 13 . 11 . . . . . . .' },
+  ville: { n: 'Ville la nuit', bpm: 78, root: 63, swing: .2, lead: 'rhodes', leadB: 'flute', basse: 'lofi', pno: 'rhodes', bat: 'lofi', a: [[5, 'M7'], [4, 'm7'], [2, 'm7'], [0, 'M7'], [5, 'M7'], [4, 'm7'], [2, 'm7'], [7, 's']],
+    A: '- - 16 . 14 . 12 . 11 . . 7 . . - - - - 14 . 12 . 9 . 11 . . . . . - - - - 16 . 19 . 16 . 14 . . 11 . . - - 12 . 9 . 5 . 9 . 7 . . . . . - -' },
+  cirque: { n: 'Comique', bpm: 126, root: 60, swing: .14, lead: 'pizz', leadB: 'flute', basse: 'pompe', bat: 'balai', a: [[0, 'M'], [0, 'M'], [5, 'M'], [0, 'M'], [2, 'M'], [2, 'M'], [7, 'M'], [7, 'M']],
+    A: '0 3 4 - 7 - 4 - 9 - 7 - 4 . - - 5 8 9 - 12 - 9 - 7 . - 4 . - 0 - 2 - 6 - 9 - 6 - 12 - 9 - 6 . - - 7 6 7 8 9 10 11 12 11 - 7 - 7 . - -' },
 };
+const ACCORDS = { M: [0, 4, 7], m: [0, 3, 7], M7: [0, 4, 7, 11], m7: [0, 3, 7, 10], s: [0, 5, 7], 5: [0, 7, 12] };
+/* « 12 . . 7 » devient, à chaque croche, [note, durée] ou rien */
+const melodies = new Map();
+function lireMelodie(x) { let l = melodies.get(x); if (l) return l; const q = x.split(' '); l = q.map((v, i) => { if (v === '.' || v === '-') return null; let d = 1; while (q[i + d] === '.') d++; return [+v, d]; }); melodies.set(x, l); return l; }
+const ONDES = { piano: [0, 1, .42, .22, .13, .06, .04, .02], rhodes: [0, 1, .06, .02, .16, 0, 0, .05], koto: [0, 1, .62, .5, .3, .24, .12, .1, .06], guitare: [0, 1, .8, .7, .5, .45, .35, .3, .22, .2, .14] }, ondesFaites = {};
+const onde = k => ondesFaites[k] ||= AC.createPeriodicWave(new Float32Array(ONDES[k].length), Float32Array.from(ONDES[k]));
 /* ambiances : nature (bruits du lieu) ou émotion (une musique qui remplace celle du film) */
 const AMB = {
   dehors: { n: 'Dehors' }, pluie: { n: 'Pluie' }, vent: { n: 'Vent' }, mer: { n: 'Mer' }, nuit: { n: 'La nuit' }, ville: { n: 'Ville' }, foule: { n: 'Du monde' },
@@ -27,23 +48,69 @@ const AMB = {
   silence: { n: 'Silence' },
 };
 class Musique {
-  constructor(k, dests, vol = .9) { const m = typeof k === 'string' ? MUSIQUES[k] : k; this.m = AC && m && m.m ? m : null; if (!this.m) return; this.vol = vol; this.g = AC.createGain(); this.g.gain.value = vol; dests.forEach(d => this.g.connect(d)); this.v = AC.createConvolver(); this.v.buffer = resonance(); this.vg = AC.createGain(); this.vg.gain.value = .22; this.v.connect(this.vg); this.vg.connect(this.g); this.i = 0; this.next = AC.currentTime + .08; }
+  constructor(k, dests, vol = .9) { const m = typeof k === 'string' ? MUSIQUES[k] : k; this.m = AC && m && (m.m || m.a) ? m : null; if (!this.m) return; this.vol = vol; this.g = AC.createGain(); this.g.gain.value = vol; const cp = AC.createDynamicsCompressor(); cp.threshold.value = -16; cp.ratio.value = 5; this.g.connect(cp); dests.forEach(d => cp.connect(d)); this.cp = cp; this.v = AC.createConvolver(); this.v.buffer = resonance(); this.vg = AC.createGain(); this.vg.gain.value = .22; this.v.connect(this.vg); this.vg.connect(this.g); this.i = 0; this.next = AC.currentTime + .08; }
   note(n, t, d, type, v, at = .012, eff = 1) { const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = hz(n); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + at); g.gain.exponentialRampToValueAtTime(.0006, t + Math.max(d, at + .05)); o.connect(g); g.connect(this.g); if (eff) g.connect(this.v); o.start(t); o.stop(t + Math.max(d, at + .05) + .05); return o; }
   coup(t, type, f, d, v) { const n = AC.createBufferSource(), q = AC.createBiquadFilter(), g = AC.createGain(); n.buffer = bruit(); q.type = type; q.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0006, t + d); n.connect(q); q.connect(g); g.connect(this.g); n.start(t, Math.random()); n.stop(t + d + .02); }
   caisse(t, v = .3) { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(42, t + .13); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0008, t + .2); o.connect(g); g.connect(this.g); o.start(t); o.stop(t + .22); }
   chant(n, t, s) { // la mélodie, selon l'instrument
     const N = this.note.bind(this); switch (this.m.inst) {
-      case 'xylo': N(n + 12, t, .32, 'sine', .085, .004); N(n + 24, t, .1, 'sine', .035, .003); N(n + 31, t, .05, 'sine', .02, .002); break;
-      case 'cloche': N(n + 12, t, 1.5, 'sine', .06, .006); N(n + 24, t, .8, 'sine', .018, .004); N(n + 31, t, .4, 'sine', .008, .004); break;
+      case 'xylo': this.voix('koto', n + 12, t, .3, .8); break;
+      case 'cloche': this.voix('piano', n + 12, t, 1, .75); break;
       case 'cuivre': N(n, t, s * 1.6, 'sawtooth', .022, .03); N(n + 12, t, s * 1.5, 'triangle', .05, .02); break;
       case 'orgue': N(n + 12, t, s * 1.3, 'square', .018, .01); N(n, t, s * 1.3, 'triangle', .04, .01); break;
       case 'pizz': N(n + 12, t, .22, 'triangle', .13, .004); N(n + 24, t, .07, 'square', .012, .002); break;
       case 'scie': { const o = N(n + 24, t, s * 7, 'sine', .035, .5), l = AC.createOscillator(), g = AC.createGain(); l.frequency.value = 5.5; g.gain.value = 9; l.connect(g); g.connect(o.frequency); l.start(t); l.stop(t + s * 7 + .1); }
     }
   }
+  /* une note riche : onde, filtre qui se referme, deux voix légèrement désaccordées, vibrato */
+  son(n, t, d, o) {
+    const g = AC.createGain(), f = AC.createBiquadFilter(), v = o.v, at = o.at ?? .006, fin = t + d + (o.rel ?? .08); f.type = 'lowpass'; f.frequency.setValueAtTime(o.f0 || o.f || 6000, t); if (o.f0) f.frequency.exponentialRampToValueAtTime(o.f, t + (o.fd || .3)); f.Q.value = o.q || .5;
+    g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + at); if (o.perc) g.gain.exponentialRampToValueAtTime(.0004, t + Math.max(at + .05, o.perc)); else { g.gain.setValueAtTime(v, Math.max(t + at, t + d)); g.gain.linearRampToValueAtTime(.0001, fin); } const stop = o.perc ? t + Math.max(at + .05, o.perc) + .02 : fin + .02;
+    for (const c of o.des || [0]) { const q = AC.createOscillator(); if (ONDES[o.w]) q.setPeriodicWave(onde(o.w)); else q.type = o.w; q.frequency.value = hz(n + c); if (o.vib && d > .2) { const l = AC.createOscillator(), lg = AC.createGain(); l.frequency.value = 5.4; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(hz(n) * o.vib, t + Math.min(d, .4)); l.connect(lg); lg.connect(q.frequency); l.start(t); l.stop(stop); } q.connect(f); q.start(t); q.stop(stop); }
+    f.connect(g); g.connect(o.par || this.g); if (o.rev !== 0) g.connect(this.v);
+  }
+  voix(k, n, t, d, v = 1) { // les instruments
+    if (k === 'piano') this.son(n, t, d, { w: 'piano', v: .15 * v, perc: Math.max(.7, d * 1.7), f0: 5200, f: 900, fd: .7, des: [0, .04] });
+    else if (k === 'rhodes') this.son(n, t, d, { w: 'rhodes', v: .15 * v, perc: Math.max(.9, d * 1.5), f: 2600, des: [0, .05] });
+    else if (k === 'koto') this.son(n, t, d, { w: 'koto', v: .16 * v, perc: Math.max(.8, d * 1.3), at: .003, f0: 7000, f: 700, fd: .5 });
+    else if (k === 'flute') { this.son(n, t, d * .96, { w: 'triangle', v: .13 * v, at: .05, f: 3400, vib: .011 }); this.coup(t, 'bandpass', hz(n) * 2, .09, .03 * v); }
+    else if (k === 'synthe') this.son(n, t, d * .92, { w: 'sawtooth', v: .055 * v, at: .012, f0: 6500, f: 3200, des: [-.07, .07, 12], vib: .008 });
+    else if (k === 'cordes') this.son(n, t, d * .98, { w: 'sawtooth', v: .042 * v, at: .09, rel: .18, f: 3000, des: [-.08, 0, .09], vib: .006 });
+    else if (k === 'cuivre') this.son(n, t, d * .9, { w: 'sawtooth', v: .055 * v, at: .03, f0: 700, f: 3000, fd: .12, des: [-.05, .05, 12] });
+    else if (k === 'pizz') this.son(n + 12, t, .2, { w: 'triangle', v: .2 * v, perc: .26, at: .003, f: 3500 });
+  }
+  guitare(ns, t, d, v) { // accord saturé
+    if (!this.gt) { const w = AC.createWaveShaper(), k = new Float32Array(1024); for (let i = 0; i < 1024; i++) k[i] = Math.tanh((i / 512 - 1) * 7) * .9; w.curve = k; const f = AC.createBiquadFilter(), h = AC.createBiquadFilter(), g = AC.createGain(); f.type = 'lowpass'; f.frequency.value = 3300; h.type = 'highpass'; h.frequency.value = 110; g.gain.value = .085; w.connect(f); f.connect(h); h.connect(g); g.connect(this.g); this.gt = w; }
+    for (const n of ns) this.son(n, t, d, { w: 'guitare', v: .16 * v, rel: .03, f: 5000, par: this.gt, rev: 0, des: [0, .06] });
+  }
+  peau(t, f, d, v) { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.setValueAtTime(f * 1.7, t); o.frequency.exponentialRampToValueAtTime(f, t + .06); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0006, t + d); o.connect(g); g.connect(this.g); g.connect(this.v); o.start(t); o.stop(t + d + .02); this.coup(t, 'lowpass', f * 9, .05, v * .5); }
+  batterie(k, i, t, s) { // i : croche dans une boucle de 8 mesures
+    const b = i % 8, der = i >= 60, K = v => this.caisse(t, .46 * v), S = v => { this.coup(t, 'bandpass', 2100, .16, .3 * v); this.peau(t, 185, .1, .13 * v); }, H = (v, d = .04) => this.coup(t, 'highpass', 8200, d, .07 * v);
+    if (k === 'rock' || k === 'double') { if (i === 0) this.coup(t, 'highpass', 5200, 1.3, .16); if (der) { S(.6 + (i - 60) * .12); this.peau(t, 150 - (i - 60) * 18, .2, .16); } else { if (b === 0 || b === 5 || (k === 'double' ? b % 2 === 0 : b === 4 && i % 16 > 8)) K(1); if (b === 2 || b === 6) S(1); H(b % 2 ? .6 : 1, b === 7 ? .12 : .04); } }
+    if (k === 'taiko') { if ([0, 3, 6].includes(b)) this.peau(t, b ? 74 : 58, .5, b ? .3 : .5); if (b === 4) S(.45); if (b % 2) S(.12); if (i === 0 || i === 32) this.coup(t, 'highpass', 4200, 1.6, .12); if (der) this.peau(t, 90, .3, .34); }
+    if (k === 'balai') { if (b === 0) K(.5); if (b === 2 || b === 6) this.coup(t, 'bandpass', 3200, .12, .07); H(b % 2 ? .35 : .6, .05); if (b === 5 && i % 16 > 8) K(.35); }
+    if (k === 'lofi') { if (b === 0 || b === 5) K(.72); if (b === 2 || b === 6) { this.coup(t, 'bandpass', 1500, .15, .18); } H(b % 2 ? .3 : .5, .035); }
+    if (k === 'tambour') { if (b === 0) this.peau(t, 60, .9, .4); if (b === 5 && i % 16 > 8) this.peau(t, 78, .5, .2); if (b === 6 && i % 32 > 24) this.coup(t, 'bandpass', 1300, .06, .12); }
+    if (k === 'coeur' && (b === 0 || b === 1)) this.caisse(t, b ? .16 : .28);
+  }
+  moderne() {
+    const m = this.m, i = this.i % 64, tour = (this.i >> 6) % 4, estB = tour === 2, s = 30 / m.bpm, t = this.next + (this.i % 2 ? s * (m.swing || 0) * 2 : 0), P = estB && m.b || m.a, [r, ty] = P[i >> 3], AcC = ACCORDS[ty], R = m.root + r, bas = R - 24 - (R - 24 > 46 ? 12 : 0), b = i % 8, mes = s * 8;
+    /* mélodie : A, puis A avec les accompagnements, puis B, puis A */
+    const L = lireMelodie(estB && m.B ? m.B : m.A), n = L[i]; if (n) { const ins = estB ? m.leadB || m.lead : m.lead; this.voix(ins, m.root + n[0] + (m.root < 59 && ['flute', 'cordes', 'koto'].includes(ins) ? 12 : 0), t, n[1] * s); if (tour === 3 && m.gtr) this.voix('cordes', m.root + n[0] + 12, t, n[1] * s, .5); }
+    if (m.nappe && b === 0) for (const a of AcC) this.son(R + a - (R > 66 ? 12 : 0), t, mes * .97, { w: 'sawtooth', v: (m.nappe > 1 ? .017 : .013) * (tour ? 1.25 : .8), at: m.nappe > 1 ? .5 : .15, rel: .4, f: m.nappe > 1 ? 1500 : 2300, des: [-.07, .07] });
+    if (m.gtr) { const g = [bas + 12, bas + 19, bas + 24]; if (m.gtr > 1) { if ([0, 1, 3, 4, 6].includes(b)) this.guitare(g, t, s * (b === 6 ? 1.8 : .62), b ? .8 : 1); } else if (b === 0 || b === 3 || b === 6) this.guitare(g, t, s * (b === 6 ? 1.8 : 2.8), .8); }
+    if (m.pno === 'arpege') { const q = [AcC[0] - 12, AcC[2] - 12, AcC[0], AcC[1], AcC[2], AcC[1], AcC[0], AcC[2] - 12][b]; this.voix('piano', R + q - (R > 64 ? 12 : 0), t, s * 2, .42); }
+    if (m.pno === 'contretemps' && (b === 1 || b === 4 || b === 7)) for (const a of AcC) this.voix('piano', R + a - 12, t, s * .6, .28);
+    if (m.pno === 'rhodes' && (b === 0 || b === 5)) for (const a of AcC) this.voix('rhodes', R + a - 12, t, s * (b ? 2.6 : 4.6), .42);
+    if (m.pno === 'koto') { const q = [0, 7, 12, 7, 19, 12, 7, 12][b]; if (b % 2 === 0 || i % 16 > 11) this.voix('koto', R + q - 12, t, s * 2, .5); }
+    const B = (n, d, v = 1) => { this.son(n, t, d, { w: 'sawtooth', v: .11 * v, f0: 900, f: 320, fd: .2, rel: .04, rev: 0 }); this.note(n, t, d * 1.1, 'sine', .17 * v, .008, 0); };
+    if (m.basse === 'croches') B(bas + (b === 7 ? 7 : 0), s * .85, .85); if (m.basse === 'ronde' && (b === 0 || b === 6 && i % 16 > 8)) B(bas, s * (b ? 1.6 : 5), .75); if (m.basse === 'galop' && [0, 2, 3, 4, 6, 7].includes(b)) B(bas, s * .7, .8); if (m.basse === 'pouls' && b % 4 === 0) B(bas, s * 1.4, .6); if (m.basse === 'lofi' && [0, 3, 6].includes(b)) B(bas + (b === 6 ? 7 : 0), s * 2, .8); if (m.basse === 'pompe') { if (b % 4 === 0) B(bas + (b ? 7 : 0), s * .8, .8); if (b % 4 === 2) for (const a of AcC) this.voix('pizz', R + a - 12, t, s, .35); }
+    if (m.bat) this.batterie(m.bat, i, t, s); this.i++; this.next += s;
+  }
   tick(doux, couvre) {
     if (!this.m) return; const m = this.m, s = 30 / m.bpm; this.g.gain.setTargetAtTime(couvre ? 0 : this.vol * (doux ? .36 : 1), AC.currentTime, couvre ? .3 : .15); if (this.next < AC.currentTime) this.next = AC.currentTime + .05;
     while (this.next < AC.currentTime + .5) {
+      if (m.a) { this.moderne(); continue; }
       const i = this.i % 32, t = this.next, [r, mi] = m.h[i >> 3], R = m.root + r, ac = [0, mi ? 3 : 4, 7], tour = this.i >> 5, n = m.m[i]; if (n != null && !(tour % 4 === 3 && i < 8 && !m.emo)) this.chant(m.root + n, t, s);
       if (i % 8 === 0) { if (m.nappe) for (const a of m.nappe === 3 ? [0, 1, 6] : ac) for (const w of [0, .06]) this.note(R + a + w + (m.root < 50 ? 12 : 0), t, s * 8.6, m.nappe > 1 ? 'sawtooth' : 'triangle', m.nappe > 1 ? .009 : .018, s * 2); if (!m.pompe) this.note(R - 12 + (m.root < 50 ? 12 : 0), t, s * 7, 'triangle', .12, .02, 0); }
       if (m.pompe) { if (i % 4 === 0) this.note(R - 12 + (i % 8 ? 7 : 0) - (R > 66 ? 12 : 0), t, s * 1.6, 'triangle', .16, .008, 0); if (i % 4 === 2) for (const a of ac) this.note(R + a, t, s * .8, 'triangle', .03, .006); }
@@ -52,7 +119,7 @@ class Musique {
       this.i++; this.next += s;
     }
   }
-  stop() { if (!this.m) return; const g = this.g; g.gain.cancelScheduledValues(AC.currentTime); g.gain.setTargetAtTime(0, AC.currentTime, .15); setTimeout(() => g.disconnect(), 900); }
+  stop() { if (!this.m) return; const g = this.g; g.gain.cancelScheduledValues(AC.currentTime); g.gain.setTargetAtTime(0, AC.currentTime, .15); setTimeout(() => { g.disconnect(); this.cp.disconnect(); }, 900); }
 }
 /* ---------- Météo et lieux : bruits continus, avec de petits événements ---------- */
 class Fond { // une nappe de bruit filtré dont on règle le volume et la hauteur

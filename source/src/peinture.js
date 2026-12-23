@@ -1,6 +1,7 @@
 'use strict';
 /* ===== Peinture : la gouache. Pas de contour, des touches de pinceau, des bords irréguliers, du papier ===== */
 const W = 1280, H = 720, SOL = 620, TAU = Math.PI * 2;
+let VENT = .85; // force du vent, réglée par le décor : 0 à l'intérieur (voir ventDe)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, k) => a + (b - a) * k;
 const ease = k => k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
@@ -20,9 +21,8 @@ function shade(col, k) { // k<0 vers le prune, k>0 vers le crème : jamais de gr
   s = 'rgb(' + c.map((v, i) => Math.round(v + (t[i] - v) * a)).join(',') + ')'; if (shadeCache.size > 3000) shadeCache.clear(); shadeCache.set(key, s); return s;
 }
 /* la palette du peintre : chaque couleur est un peu adoucie et réchauffée */
-const doux = (r, v, b) => { const l = .3 * r + .59 * v + .11 * b, s = .92; return [(l + (r - l) * s) * .97 + 9, (l + (v - l) * s) * .955 + 8, (l + (b - l) * s) * .88 + 10]; };
-const GC = new Map(); let brut = false; // brut : le décor sera adouci d'un seul coup à la fin
-function G(col) { if (brut || typeof col !== 'string') return col; let s = GC.get(col); if (s) return s; const c = rvb(col); s = c ? 'rgb(' + doux(...c).map(Math.round).join(',') + ')' : col; if (GC.size > 3000) GC.clear(); GC.set(col, s); return s; }
+let brut = false;
+const G = col => col; // les couleurs restent franches, comme sur les personnages
 
 /* ---------- Touches de pinceau : une image répétée, posée dans le sens de la forme ---------- */
 let TOUCHE = null, GRAIN = null; const motifs = new WeakMap();
@@ -38,7 +38,8 @@ function touches(c, col, ang = .3, k = .5, a = 1) { if (brut) a *= .42; // repei
   const p = motif(c, toucheImg(), 't'), v = rvb(col) || [0, 0, 0]; if (!p) return; const s = Math.sin(ang) * k, q = Math.cos(ang) * k;
   p.setTransform({ a: q, b: s, c: -s, d: q, e: (v[0] * 3 + v[2]) % 251, f: (v[1] * 5 + v[0]) % 239 }); const g = c.globalAlpha; c.globalAlpha = g * a; c.fillStyle = p; c.fill(); c.globalAlpha = g;
 }
-function papier(c) { // grain du papier, sur toute l'image finie
+function papier() { } // l'image reste nette, comme au cinéma
+function grain(c) {
   if (!GRAIN) { GRAIN = document.createElement('canvas'); GRAIN.width = GRAIN.height = 256; const d = GRAIN.getContext('2d'), im = d.createImageData(256, 256), r = rng(5); for (let i = 0; i < im.data.length; i += 4) { const v = r(); im.data[i] = v > .5 ? 255 : 60; im.data[i + 1] = v > .5 ? 246 : 38; im.data[i + 2] = v > .5 ? 220 : 60; im.data[i + 3] = Math.abs(v - .5) * 20; } d.putImageData(im, 0, 0); }
   const p = motif(c, GRAIN, 'g'); if (!p) return; c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = p; c.fillRect(0, 0, c.canvas.width, c.canvas.height); c.restore();
 }
@@ -56,17 +57,17 @@ function courbe(p, ferme, n) { // courbe souple qui passe par tous les points
 }
 const boiteDe = p => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return [x0, y0, x1 - x0, y1 - y0]; };
 /* remplit la forme en cours : aplat, volume très doux, puis touches */
-const TRAIT = 2.8; // épaisseur du contour coloré
-function cerner(c, col, w = TRAIT, k = -.42) { const a = c.lineJoin; c.lineJoin = 'round'; c.strokeStyle = shade(col, k); c.lineWidth = w * 2; c.stroke(); c.lineJoin = a; }
-function peindre(c, col, bb, ang = .9, force = 1) { // objets : aplat et contour ; décors (brut) : peinture calme
-  if (!brut) { const m = bb ? Math.min(bb[2], bb[3]) : 0; if (rvb(col) && m > 9) cerner(c, G(col), clamp(m / 8, 1.2, TRAIT)); c.fillStyle = G(col); c.fill(); return; }
-  force *= .5; if (rvb(col) && bb && Math.min(bb[2], bb[3]) > 16 && bb[2] < 1100) cerner(c, col, 1.3, -.3);
-  const k = G(col); if (!bb || !rvb(col)) { c.fillStyle = k; c.fill(); return; }
-  const [x, y, w, h] = bb, m = Math.min(w, h), v = clamp(m / 60, .3, 1); if (!(w > .5 && h > .5)) { c.fillStyle = k; c.fill(); return; }
-  const g = c.createLinearGradient(x, y, x + w * .5, y + h); g.addColorStop(0, shade(k, .13 * v)); g.addColorStop(.5, k); g.addColorStop(1, shade(k, -.13 * v)); c.fillStyle = g; c.fill();
-  if (m > 7) touches(c, col, ang, brut ? .85 : clamp(Math.max(w, h) / 190, .24, 1.1), force * clamp(m / 24, .5, 1));
+const ENCRE = '#4a2a35', TRAIT = 2.4; // épaisseur du contour coloré
+function cerner(c, col, w = TRAIT, k = -.42) { const a = c.lineJoin; c.lineJoin = 'round'; c.strokeStyle = ENCRE; c.lineWidth = w * 2; c.stroke(); c.lineJoin = a; }
+const mixCache = new Map();
+function mixe(a, b, k) { const key = a + b + k; let s = mixCache.get(key); if (s) return s; const u = rvb(a) || [136, 136, 136], v = rvb(b); s = 'rgb(' + u.map((x, i) => Math.round(lerp(x, v[i], k))).join(',') + ')'; if (mixCache.size > 3000) mixCache.clear(); mixCache.set(key, s); return s; }
+function peindre(c, col, bb, ang = .9, force = 1, rond = false) { // objets : aplat et contour ; décors (brut) : peinture calme
+  const q = rvb(col), m = bb ? Math.min(bb[2], bb[3]) : 0; if (q && m > 9) cerner(c, col, clamp(m / 9, 1, TRAIT)); if (!q || m < 13 || c.globalAlpha < .98) { c.fillStyle = col; c.fill(); return; }
+  const [x, y, w, h] = bb, som = mixe(col, '#4a3f9a', .3); let g; // ombre franche : en croissant sur les ronds, en bande sur le reste
+  if (rond) { const r = Math.max(w, h); g = c.createRadialGradient(x + w * .36, y + h * .34, 0, x + w * .36, y + h * .34, r); g.addColorStop(.56, col); g.addColorStop(.565, som); }
+  else { g = w > h * 1.6 ? c.createLinearGradient(x, y, x, y + h) : c.createLinearGradient(x, y, x + w, y + h * .12); g.addColorStop(.7, col); g.addColorStop(.705, som); } c.fillStyle = g; c.fill();
 }
-const amp = m => clamp(m / 38, .5, 2.4);
+const amp = m => clamp(m / 160, .1, .5);
 function tache(c, pts, col, ang, force) { const bb = boiteDe(pts); c.beginPath(); graine = (pts.length * 31 + (rvb(col) || [9])[0]) & 255; trace(c, courbe(pts, true, clamp(Math.round((bb[2] + bb[3]) / pts.length / 3), 3, 9)), true, amp(Math.min(bb[2], bb[3]))); peindre(c, col, bb, ang ?? (bb[3] > bb[2] ? 1.35 : .25), force); }
 function tubeTrace(c, pts, n = 9) { // un trait d'épaisseur variable : [x, y, rayon]
   const q = courbe(pts, false, n), l = [], r = []; for (let i = 0; i < q.length; i++) { const a = q[i], b = q[Math.min(q.length - 1, i + 1)], d = q[Math.max(0, i - 1)], dx = b[0] - d[0], dy = b[1] - d[1], m = Math.hypot(dx, dy) || 1, w = Math.max(.05, a[2]); l.push([a[0] - dy / m * w, a[1] + dx / m * w]); r.push([a[0] + dy / m * w, a[1] - dx / m * w]); }
@@ -86,14 +87,14 @@ function rrPath(c, x, y, w, h, r) {
 const ink = (c, col, lw, bb) => peindre(c, col, bb || [-60, -120, 120, 120], .9); // forme libre déjà tracée
 function ell(c, x, y, rx, ry, col, lw, rot = 0) {
   rx = Math.abs(rx); ry = Math.abs(ry); const n = clamp(Math.round((rx + ry) / 2.2), 10, 60), q = [], C = Math.cos(rot), S = Math.sin(rot); for (let i = 0; i < n; i++) { const a = i / n * TAU, u = Math.cos(a) * rx, v = Math.sin(a) * ry; q.push([x + u * C - v * S, y + u * S + v * C]); }
-  c.beginPath(); graine = Math.round(rx * 7 + ry * 3) & 255; trace(c, q, true, Math.min(rx, ry) < 5 ? .3 : amp(2 * Math.min(rx, ry))); const m = Math.max(rx, ry); peindre(c, col, [x - m, y - m, 2 * m, 2 * m], ry > rx * 1.3 ? 1.3 + rot : .5 + rot);
+  c.beginPath(); graine = Math.round(rx * 7 + ry * 3) & 255; trace(c, q, true, Math.min(rx, ry) < 5 ? .3 : amp(2 * Math.min(rx, ry))); const m = Math.max(rx, ry); peindre(c, col, [x - m, y - m, 2 * m, 2 * m], 0, 1, true);
 }
 function pointsRR(x, y, w, h, r) {
   r = Math.min(r, w / 2, h / 2); const q = [], pas = 7, cote = (a, b, d, e) => { const n = Math.max(1, Math.round(Math.hypot(d - a, e - b) / pas)); for (let i = 0; i < n; i++) q.push([lerp(a, d, i / n), lerp(b, e, i / n)]); }, coin = (X, Y, a) => { const n = r > 4 ? 5 : 2; for (let i = 0; i < n; i++) { const t = a + i / n * Math.PI / 2; q.push([X + Math.cos(t) * r, Y + Math.sin(t) * r]); } };
   cote(x + r, y, x + w - r, y); coin(x + w - r, y + r, -Math.PI / 2); cote(x + w, y + r, x + w, y + h - r); coin(x + w - r, y + h - r, 0); cote(x + w - r, y + h, x + r, y + h); coin(x + r, y + h - r, Math.PI / 2); cote(x, y + h - r, x, y + r); coin(x + r, y + r, Math.PI); return q;
 }
 /* plusieurs ronds qui ne font qu'une seule forme : contour d'abord, remplissage ensuite */
-function grappe(c, ronds, col) { for (const f of [1, 0]) { c.fillStyle = f ? shade(G(col), -.42) : G(col); for (const [x, y, r] of ronds) { c.beginPath(); c.arc(x, y, r + f * TRAIT, 0, TAU); c.fill(); } } }
+function grappe(c, ronds, col) { for (const f of [1, 0]) { c.fillStyle = f ? ENCRE : mixe(col, '#4a3f9a', .28); for (const [x, y, r] of ronds) { c.beginPath(); c.arc(x, y, r + f * TRAIT, 0, TAU); c.fill(); } } c.fillStyle = col; c.save(); const P = new Path2D(); for (const [x, y, r] of ronds) { P.moveTo(x + r, y); P.arc(x, y, r, 0, TAU); } c.clip(P); for (const [x, y, r] of ronds) { c.beginPath(); c.arc(x - r * .16, y - r * .2, r * .94, 0, TAU); c.fill(); } c.restore(); }
 function rr(c, x, y, w, h, r, col) { c.beginPath(); graine = Math.round(w * 3 + h * 5) & 255; trace(c, pointsRR(x, y, w, h, Math.max(r, Math.min(w, h) * .12)), true, amp(Math.min(w, h))); peindre(c, col, [x, y, w, h], h > w * 1.2 ? 1.5 : .08); }
 function poly(c, pts, col) { const q = []; pts.forEach((p, i) => { const b = pts[(i + 1) % pts.length], n = Math.max(1, Math.round(Math.hypot(b[0] - p[0], b[1] - p[1]) / 7)); for (let k = 0; k < n; k++) q.push([lerp(p[0], b[0], k / n), lerp(p[1], b[1], k / n)]); }); const bb = boiteDe(pts); c.beginPath(); graine = (pts.length * 29) & 255; trace(c, q, true, amp(Math.min(bb[2], bb[3]))); peindre(c, col, bb, bb[3] > bb[2] ? 1.3 : .2); }
 const boule = (c, x, y, r, col) => ell(c, x, y, r, r, col);
@@ -101,7 +102,7 @@ const reflet = () => { }; // la gouache ne brille pas
 const ombre = (c, rx, ry) => { c.save(); c.globalAlpha *= .3; c.beginPath(); graine = 3; const q = []; for (let i = 0; i < 40; i++) { const a = i / 40 * TAU; q.push([Math.cos(a) * rx, Math.sin(a) * ry]); } trace(c, q, true, 2.5); c.fillStyle = '#2b3a4a'; c.fill(); c.restore(); };
 function bloc(c, x, y, w, h, d, col, r = 3) { poly(c, [[x, y + 1], [x + d, y - d * .7], [x + w + d, y - d * .7], [x + w, y + 1]], shade(col, .24)); poly(c, [[x + w - 1, y], [x + w + d, y - d * .7], [x + w + d, y + h - d * .7], [x + w - 1, y + h]], shade(col, -.24)); rr(c, x, y, w, h, r, col); }
 const dot = (c, x, y, r, col) => { if (r > 6 && rvb(col)) return ell(c, x, y, r, r, col); c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = G(col); c.fill(); };
-const remplir = (c, col, ang = .25, k = .8) => { c.fillStyle = G(col); c.fill(); if (rvb(col)) touches(c, col, ang, k, .9); };
+const remplir = (c, col, ang = .25, k = .8) => { c.fillStyle = col; c.fill(); };
 const box = (c, x, y, w, h, col) => { if (rvb(col) && Math.min(w, h) > 26) { c.beginPath(); c.rect(x, y, w, h); peindre(c, col, [x, y, w, h], h > w * 1.3 ? 1.5 : .06, .8); } else { c.fillStyle = G(col); c.fillRect(x, y, w, h); } };
 function limb(c, x1, y1, x2, y2, w, col, bx = 0, by = 0) { tube(c, [[x1, y1, w / 2 + 1], [(x1 + x2) / 2 + bx / 2, (y1 + y2) / 2 + by / 2, w / 2 + 1.5], [x2, y2, w / 2]], col); }
 function star(c, x, y, r, col, lw, rot = 0) {

@@ -37,12 +37,13 @@ function aplats(cv, R = 5) {
 const plein = c => { c.beginPath(); c.rect(0, 0, c.canvas.width, c.canvas.height); };
 function peindreImage(src, photo, decor) { // src : toile de travail ; rend une toile peinte
   const w = src.width, h = src.height, o = toile(w, h), x = ctx2(o); if (decor) { x.fillStyle = '#fbf0d9'; x.fillRect(0, 0, w, h); } x.drawImage(src, 0, 0); if (photo) aplats(o, decor ? 6 : 5);
-  gouache(o, decor ? 5 : 3, !photo); if (decor) { x.save(); x.globalCompositeOperation = 'source-atop'; plein(x); touches(x, '#8a6a4a', .06, 1.5, .4); x.restore(); return o; }
-  /* contour coloré autour de la silhouette, comme les autres personnages */
-  const S = toile(w, h), y = ctx2(S), e = clamp(h / 236 * 2.6, 2, 7); for (let i = 0; i < 20; i++) y.drawImage(o, Math.cos(i * TAU / 20) * e, Math.sin(i * TAU / 20) * e); for (let i = 0; i < 3; i++) y.drawImage(S, 0, 0); y.globalCompositeOperation = 'source-atop'; y.fillStyle = 'rgba(52,30,72,.5)'; y.fillRect(0, 0, w, h); y.globalCompositeOperation = 'source-over'; y.drawImage(o, 0, 0); return S;
+  if (decor) return o; const e = clamp(h / 236 * 2.6, 2, 7);
+  /* ombre franche en bas à droite, comme sur les autres personnages, puis contour brun */
+  const O = toile(w, h), z = ctx2(O), d = clamp(h * .035, 4, 26); z.drawImage(o, 0, 0); z.globalCompositeOperation = 'destination-out'; z.drawImage(o, -d, -d * .8); z.drawImage(o, -d, -d * .8); z.globalCompositeOperation = 'source-in'; z.fillStyle = '#9a90dc'; z.fillRect(0, 0, w, h); x.save(); x.globalCompositeOperation = 'multiply'; x.drawImage(O, 0, 0); x.restore();
+  const S = toile(w, h), y = ctx2(S); for (let i = 0; i < 20; i++) y.drawImage(o, Math.cos(i * TAU / 20) * e, Math.sin(i * TAU / 20) * e); for (let i = 0; i < 3; i++) y.drawImage(S, 0, 0); y.globalCompositeOperation = 'source-atop'; y.fillStyle = ENCRE; y.fillRect(0, 0, w, h); y.globalCompositeOperation = 'source-over'; y.drawImage(o, 0, 0); return S;
 }
 /* anciens dessins : repeints une seule fois dans le style actuel, à partir de l'original gardé */
-const LOOK = 4;
+const LOOK = 5;
 async function repeindre() {
   let n = 0; for (const o of [...chars.values(), ...dessins.values()]) {
     const d = o.cfg ? o.cfg.dessin : o; if (!d || d.look === LOOK || !d.brut) continue; const decor = d.sorte === 'decor';
@@ -126,4 +127,4 @@ function drawDessin(c, f, p) {
   if (d.visage) { c.save(); c.translate(...P6(Tt, J.T)); c.rotate(Math.atan2(Tt[1], Tt[0])); poserVisage(c, f, p, t); c.restore(); }
   held(c, 1, p, ...P6(os[5], J.MD)); c.restore();
 }
-const hTete = f => f.dessin ? (1 - f.dessin.pts.T[1]) * 236 : f.move === 'fauteuil' ? 192 : 172;
+const hTete = (f, assis) => mesures(f, assis).tete;

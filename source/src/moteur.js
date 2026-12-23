@@ -11,7 +11,7 @@ const itemIn = (sc, id) => sc && sc.items.find(i => i.uid === id);
 const CIEL = ['soleil', 'nuage', 'etoile'];
 function boxOf(it, st) {
   const f = cfgOf(it.ref); if (f && st?.ride && VEHIC[st.ride]) return VEHIC[st.ride];
-  if (f) { const s = f.size || 1, hat = (f.acc || []).includes('chapeau') || f.ears === 'lapin'; return { w: (f.move === 'fauteuil' ? 150 : 132) * s, h: (hat ? 285 : 240) * s }; }
+  if (f) { const s = f.size || 1, M = mesures(f); return { w: Math.max(M.w, f.move === 'fauteuil' ? 150 : 118) * s, h: (M.haut + 4) * s }; }
   if (it.ref.k === 'o') return OBJETS[it.ref.id] || { w: 100, h: 100 };
   if (it.ref.k === 't') { measure.font = TFONT; return { w: measure.measureText(it.ref.text || ' ').width + 30, h: 110 }; }
   const im = imgOf(it.ref.a); return { w: im ? 240 * im.width / im.height : 200, h: 240 };
@@ -20,7 +20,7 @@ function boxOf(it, st) {
 const VIT = { marche: 330, court: 720 }, DEFIL = { marche: 250, court: 640 };
 function etat0(sc) {
   const m = new Map(); for (const i of sc.items) { const b = sc.bricks.find(b => b.uid === i.uid && ['entre', 'pop'].includes(b.k)); m.set(i.uid, { uid: i.uid, x: i.x, y: i.y, s: i.s, flip: !!i.flip, expr: i.expr || 'content', hold: i.hold, fx: i.fx, ride: i.ride, vis: !(b && (b.k === 'entre' || b.v)), rot: 0, a: 1, walk: 0, wp: 0 }); }
-  return { m, cam: { plan: 'large' }, meteo: sc.meteo || 'beau', def: null, off: 0 };
+  return { m, cam: { plan: 'large' }, meteo: sc.meteo === 'nuit' ? 'beau' : sc.meteo || 'beau', nuit: sc.nuit ? 1 : 0, nuitB: sc.meteo === 'nuit' ? 1 : 0, def: null, off: 0 };
 }
 const copie = S => { const m = new Map(); for (const [k, v] of S.m) m.set(k, { ...v }); return { ...S, m }; };
 function chauffeur(S, st) { const u = st.ride?.startsWith?.('avec:') && st.ride.slice(5), d = u && S.m.get(u); return d && d.vis && VEHIC[d.ride]?.places.length > 1 ? d : null; }
@@ -40,7 +40,7 @@ function dureeB(b, S) {
 /* applique le résultat d'une brique terminée */
 function appliquer(S, b, off = false) {
   const st = b.uid && S.m.get(b.uid);
-  if (b.k === 'cam') S.cam = { plan: b.plan, uid: b.uid }; if (b.k === 'meteo') S.meteo = b.v; if (b.k === 'defile') S.def = b.v === 'stop' ? null : { v: b.v, dir: b.dir || 1 };
+  if (b.k === 'cam') S.cam = { plan: b.plan, uid: b.uid }; if (b.k === 'meteo') Object.assign(S, meteoSuit(S, b.v)); if (b.k === 'defile') S.def = b.v === 'stop' ? null : { v: b.v, dir: b.dir || 1 };
   if (!st) return; const w = st.wp;
   if (b.k === 'aller') { const p = chemin(b, st), L = longueurs(p), dx = b.x - p[Math.max(0, p.length - 4)][0]; if (Math.abs(dx) > 12) st.flip = dx < 0; st.wp = w + L[L.length - 1] / foulee(st, b.v === 'court'); st.x = b.x; st.y = b.y; st.rot = 0; descendre(S, st); }
   if (b.k === 'entre') { st.vis = true; st.flip = b.cote === 'd'; } if (b.k === 'sort') { st.vis = false; st.rot = 0; descendre(S, st); }
@@ -54,7 +54,7 @@ function etatApres(sc, n) { const S = etat0(sc); for (let i = 0; i < n && i < sc
 /* image intermédiaire d'une brique, à k secondes sur D */
 function animer(V, S, b, k, D) {
   const st = b.uid && V.m.get(b.uid), q = clamp(k / D, 0, 1), e = ease(q);
-  if (b.k === 'cam') { V.cam2 = { plan: b.plan, uid: b.uid }; V.camK = e; } if (b.k === 'meteo') { V.meteo2 = b.v; V.meteoK = q; }
+  if (b.k === 'cam') { V.cam2 = { plan: b.plan, uid: b.uid }; V.camK = e; } if (b.k === 'meteo') { const n = meteoSuit(V, b.v); V.meteo2 = n.meteo; V.nuit2 = +nuitEn(n); V.meteoK = q; }
   if (!st) return; let relev = 0;
   if (['aller', 'entre', 'sort'].includes(b.k)) {
     if (st.rot) { relev = .7; st.rot *= 1 - ease(clamp(k / .7, 0, 1)); if (k < .7) return; } const r = ease2(clamp((k - relev) / (D - relev), 0, 1)); let p; const drv = chauffeur(S, st); if (drv) { st.x = drv.x - 170 * drv.s; st.y = drv.y; st.ride = null; }
@@ -101,7 +101,7 @@ function tete(it, S) { // centre du visage dans le décor, sommet du crâne et t
   let st = S.m.get(it.uid), f = cfgOf(it.ref), place = 0; const d = chauffeur(S, st); if (d) { st = d; place = 1; } const P = pose(st); let ox = 0, oy = 0, k = 1;
   if (f && VEHIC[st.ride]) { const v = VEHIC[st.ride], q = siege(st.ride, f, place); ox = q.x; oy = q.y - (v.vol || 0); k = q.k; }
   const sz = f ? (f.size || 1) * k : 1, b = boxOf(it), pt = h => { const a = P.rot * P.dir, x = ox * P.dir * P.sc, y = (oy - h) * P.sc; return { x: P.x + x * Math.cos(a) - y * Math.sin(a), y: P.y + x * Math.sin(a) + y * Math.cos(a) }; };
-  return f ? { ...pt(hTete(f) * sz), haut: pt(236 * sz), r: 62 * sz * P.sc, st } : { ...pt(b.h * .5), haut: pt(b.h), r: b.h * .36 * P.sc, st };
+  const M = f && mesures(f, !!VEHIC[st.ride] && (!VEHIC[st.ride].garde || f.move !== 'fauteuil')); return f ? { ...pt(M.tete * sz), haut: pt(M.haut * sz), r: M.r * sz * P.sc, st } : { ...pt(b.h * .5), haut: pt(b.h), r: b.h * .36 * P.sc, st };
 }
 function camCible(sc, S, cam) {
   const plein = { x: W / 2, y: H / 2, z: 1 }; if (!cam || !cam.plan || cam.plan === 'large') return plein; let x0, y0, x1, y1;
@@ -142,7 +142,7 @@ function drawItem(c, it, st, o) { // o : {t, mouth, dit, vers, vues, alpha, amis
 /* o : {t, mouths, cam, bulle, over, editeur} */
 function rendre(c, sc, S, o) {
   let cam = { x: W / 2, y: H / 2, z: 1 }; if (o.cam) { cam = camCible(sc, S, S.cam); if (S.cam2) { const b = camCible(sc, S, S.cam2), k = S.camK; cam = { x: lerp(cam.x, b.x, k), y: lerp(cam.y, b.y, k), z: Math.exp(lerp(Math.log(cam.z), Math.log(b.z), k)) }; } }
-  c.save(); c.translate(W / 2, H / 2); c.scale(cam.z, cam.z); c.translate(-cam.x, -cam.y); const nuit = S.meteo2 ? lerp(+(S.meteo === 'nuit'), +(S.meteo2 === 'nuit'), S.meteoK) : +(S.meteo === 'nuit'); drawDecor(c, sc.bg, o.t, imgOf, defilable(sc.bg) ? S.off : 0, nuit);
+  c.save(); c.translate(W / 2, H / 2); c.scale(cam.z, cam.z); c.translate(-cam.x, -cam.y); const nuit = S.meteo2 ? lerp(+nuitEn(S), S.nuit2, S.meteoK) : +nuitEn(S); VENT = ventDe(sc.bg, S.meteo2 || S.meteo, o.t); drawDecor(c, sc.bg, o.t, imgOf, defilable(sc.bg) ? S.off : 0, nuit);
   const met = a => { const k = S.meteo2 ? S.meteoK : 0; if (S.meteo2 !== S.meteo) drawMeteo(c, S.meteo, o.t, 1 - k, a, sc.bg); if (S.meteo2) drawMeteo(c, S.meteo2, o.t, S.meteo2 === S.meteo ? 1 : k, a, sc.bg); }; met(true);
   /* qui regarde qui : on se tourne vers celui qui parle, et celui qui parle vers le plus proche */
   const la = sc.items.filter(i => cfgOf(i.ref) && S.m.get(i.uid)?.vis), parleurs = la.filter(i => o.dits?.[i.uid]), actif = la.find(i => S.m.get(i.uid).act), ou = u => { const s = S.m.get(u), v = chauffeur(S, s); return v ? { x: v.x - 60 * (v.flip ? -1 : 1), y: v.y } : s; };
@@ -155,7 +155,7 @@ function rendre(c, sc, S, o) {
     drawItem(c, it, st, { ...pour(it), amis, nuit: nuit > .5 || sc.bg.k === 'nuit' });
   }
   for (const it of sc.items) { const st = S.m.get(it.uid); if (!st?.vis || !st.fx || !cfgOf(it.ref) && it.ref.k !== 'i') continue; const q = tete(it, S); c.save(); c.translate(q.haut.x, Math.min(q.haut.y, q.y - q.r * .8)); const k = q.r / 62; c.scale(k, k); drawEffet(c, st.fx, o.t, st.rot > .5 ? 60 : 190); c.restore(); }
-  met(false); if (!o.over) { c.restore(); papier(c); } else { papier(c); o.over(c); c.restore(); } if (o.bulle) drawBulle(c, sc, o.bulle, S, cam);
+  if (sc.bg.k !== 'img') DECORS.vent(c, sc.bg.k, o.t, ['pluie', 'neige', 'orage'].includes(S.meteo) ? 0 : 1, nuit); voileNuit(c, sc.bg, nuit); met(false); if (!o.over) { c.restore(); papier(c); } else { papier(c); o.over(c); c.restore(); } if (o.bulle) drawBulle(c, sc, o.bulle, S, cam);
 }
 function wrap(c, text, max) { const out = []; for (const para of String(text).replace(/ ([?!:;»])/g, '\u00a0$1').split('\n')) { let l = ''; for (let w of para.split(/[ \t]+/)) { while (c.measureText(w).width > max && w.length > 1) { let n = w.length; while (n > 1 && c.measureText(w.slice(0, n)).width > max) n--; if (l) { out.push(l); l = ''; } out.push(w.slice(0, n)); w = w.slice(n); } const q = l ? l + ' ' + w : w; if (c.measureText(q).width > max && l) { out.push(l); l = w; } else l = q; } out.push(l); } return out; }
 function drawBulle(c, sc, b, S, cam) {
@@ -174,7 +174,6 @@ function drawBulle(c, sc, b, S, cam) {
 /* ---------- Lecture ---------- */
 /* la ligne de son : chaque son est accroché à une brique (at), ou au début de la scène (at vide) */
 const sonsEn = (sc, ids) => (sc.sons || []).filter(s => ids ? ids.includes(s.at) : !s.at || !sc.bricks.some(b => b.id === s.at));
-const nuitEn = S => S.meteo === 'nuit';
 const leadB = s => s.bricks.length ? .5 : 2.4;
 function dureeDire(b, auto) { if (b.kind === 'rec') return (sons.get(b.a)?.buf.duration || b.dur || 1) / (V_RATE[b.emo] || 1) + .15; if (b.kind === 'synth') return dureeDite(b.text, b.v, b.emo) + (auto && b.uid && EMO[b.emo]?.avant ? EMO[b.emo].dur : 0); return clamp((b.text || '').length / 13 + 1.2, 1.8, 12); }
 /* le film découpé en moments, avec leur durée estimée : sert à la barre de progression */
