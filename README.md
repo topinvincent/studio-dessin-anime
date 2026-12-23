@@ -2,7 +2,9 @@
 
 Une application web pour créer des dessins animés sans dessiner image par image, pensée pour les enfants et pour l'iPad.
 
-- Des personnages, objets et décors peints à la gouache, à glisser sur la scène.
+- Des personnages et objets au contour coloré, sur des décors peints, à glisser sur la scène.
+- Des visages de dessin animé : mâchoire qui tombe, yeux kawaii, hypnotisé, blasé...
+- Des voix avec 20 émotions, des bruitages automatiques et une ligne de son pour les ambiances.
 - Des briques d'action : bouger, parler, changer de visage, zoomer. Elles se suivent ou se jouent en même temps.
 - Un atelier de dessin : dessiner au doigt, ou photographier un dessin sur papier, puis le faire marcher et parler.
 - Aucun compte, aucune IA. Les films, voix, photos et dessins restent dans l'appareil.

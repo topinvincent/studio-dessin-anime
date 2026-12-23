@@ -17,6 +17,7 @@ html = f'''<!DOCTYPE html>
 {r('persos.js')}
 {r('draw.js')}
 {r('core.js')}
+{r('son.js')}
 {r('dessin.js')}
 {r('moteur.js')}
 {r('crayon.js')}

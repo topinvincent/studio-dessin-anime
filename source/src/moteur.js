@@ -42,12 +42,13 @@ function appliquer(S, b, off = false) {
   const st = b.uid && S.m.get(b.uid);
   if (b.k === 'cam') S.cam = { plan: b.plan, uid: b.uid }; if (b.k === 'meteo') S.meteo = b.v; if (b.k === 'defile') S.def = b.v === 'stop' ? null : { v: b.v, dir: b.dir || 1 };
   if (!st) return; const w = st.wp;
-  if (b.k === 'aller') { const p = chemin(b, st), L = longueurs(p), dx = b.x - p[Math.max(0, p.length - 4)][0]; if (Math.abs(dx) > 12) st.flip = dx < 0; st.wp = w + L[L.length - 1] / (20 * st.s); st.x = b.x; st.y = b.y; st.rot = 0; descendre(S, st); }
+  if (b.k === 'aller') { const p = chemin(b, st), L = longueurs(p), dx = b.x - p[Math.max(0, p.length - 4)][0]; if (Math.abs(dx) > 12) st.flip = dx < 0; st.wp = w + L[L.length - 1] / foulee(st, b.v === 'court'); st.x = b.x; st.y = b.y; st.rot = 0; descendre(S, st); }
   if (b.k === 'entre') { st.vis = true; st.flip = b.cote === 'd'; } if (b.k === 'sort') { st.vis = false; st.rot = 0; descendre(S, st); }
   if (b.k === 'pop') st.vis = !!b.v; if (b.k === 'expr') st.expr = b.v; if (b.k === 'hold') st.hold = b.v; if (b.k === 'fx') st.fx = b.v; if (b.k === 'size') st.s = clamp(st.s * b.v, .25, 4);
   if (b.k === 'act') { if (b.act === 'tomber') st.rot = 1.5; if (b.act === 'relever') st.rot = 0; }
   if (b.k === 'ride') { descendre(S, st); if (VEHIC[st.ride] && !b.v) for (const o of S.m.values()) if (o.ride === 'avec:' + st.uid) { o.x = st.x - 150 * st.s; o.y = st.y; o.ride = null; } st.ride = b.v || null; st.rot = 0; }
 }
+const foulee = (st, court) => (st.ride ? 20 : court ? 26 : 19) * st.s; // distance parcourue par pas
 function descendre(S, st) { const d = chauffeur(S, st); if (d) { st.x = clamp(d.x - 170 * d.s, 60, W - 60); st.y = d.y; st.ride = null; } }
 function etatApres(sc, n) { const S = etat0(sc); for (let i = 0; i < n && i < sc.bricks.length; i++) appliquer(S, sc.bricks[i]); return S; }
 /* image intermédiaire d'une brique, à k secondes sur D */
@@ -59,7 +60,8 @@ function animer(V, S, b, k, D) {
     if (st.rot) { relev = .7; st.rot *= 1 - ease(clamp(k / .7, 0, 1)); if (k < .7) return; } const r = ease2(clamp((k - relev) / (D - relev), 0, 1)); let p; const drv = chauffeur(S, st); if (drv) { st.x = drv.x - 170 * drv.s; st.y = drv.y; st.ride = null; }
     if (b.k === 'aller') p = chemin(b, st); else if (b.k === 'entre') { st.vis = true; p = [[cote(b), st.y], [st.x, st.y]]; } else p = [[st.x, st.y], [cote(b), st.y]];
     const L = longueurs(p), T = L[L.length - 1], d = r * T; let i = 1; while (i < L.length - 1 && L[i] < d) i++; const z = clamp((d - L[i - 1]) / (L[i] - L[i - 1] || 1), 0, 1); st.x = lerp(p[i - 1][0], p[i][0], z); st.y = lerp(p[i - 1][1], p[i][1], z);
-    const dx = p[Math.min(i + 2, p.length - 1)][0] - p[Math.max(0, i - 3)][0]; if (Math.abs(dx) > 12) st.flip = dx < 0; st.walk = T > 4 ? Math.min(1, 8 * r + .1, 8 * (1 - r)) : 0; st.wp += d / (20 * st.s); st.run = b.v === 'court';
+    const dx = p[Math.min(i + 2, p.length - 1)][0] - p[Math.max(0, i - 3)][0]; if (Math.abs(dx) > 12) st.flip = dx < 0; st.walk = T > 4 ? Math.min(1, 8 * r + .1, 8 * (1 - r)) : 0; st.wp += d / foulee(st, b.v === 'court'); st.run = b.v === 'court';
+    if (!st.ride) { const el = Math.max(0, 1 - (k - relev) / .22), fr = b.k !== 'aller' || T < 90 ? 0 : clamp(1 - (T - d) / (st.run ? 90 : 26), 0, 1); st.lean = el * -10 - fr * (st.run ? 30 : 8); st.sq = el * .05 + fr * (st.run ? .09 : .03); } // élan au départ, freinage à l'arrivée
   }
   if (b.k === 'act') { st.act = b.act; st.actT = k; if (b.act === 'tomber') st.rot = 0; if (b.act === 'relever') st.rot = (S.m.get(b.uid).rot || 0) * (1 - e); }
   if (b.k === 'pop') { st.vis = true; const z = b.v ? e : 1 - e; st.pop = Math.max(.02, z * (1 + Math.sin(z * Math.PI) * .15)); st.etinc = q; }
@@ -67,15 +69,32 @@ function animer(V, S, b, k, D) {
   if (['expr', 'hold', 'fx', 'ride'].includes(b.k) && q > .4) appliquer(V, b);
 }
 const ease2 = k => k < .12 ? k * k / .24 / .88 : k > .88 ? 1 - (1 - k) * (1 - k) / .24 / .88 : (k - .06) / .88;
+/* le jeu des actions : élan, étirement, écrasement, comme dans un vrai dessin animé.
+   dx, dy, rot, sx : déplacement de tout le personnage ; tour : angle du corps ; sq : écrasé (+) ou étiré (-) ; mains : position des mains */
+const suite = (K, k) => { let i = 0; while (i < K.length - 2 && K[i + 1][0] <= k) i++; const [a, x] = K[i], [b, y] = K[i + 1], q = clamp((k - a) / (b - a), 0, 1); return lerp(x, y, q * q * (3 - 2 * q)); };
 function actPose(act, k, D) {
-  const r = { dx: 0, dy: 0, rot: 0, sx: 1, arms: null }; if (!act || k == null || k < 0) return r; const p = k / D; if (p >= 1) return r;
-  if (act === 'danser') { const s = Math.sin(k * 6), e = Math.min(1, k * 3, (D - k) * 3); r.dx = s * 14 * e; r.rot = s * .1 * e; r.dy = -Math.abs(s) * 14 * e; r.arms = [1.7 + s, 1.7 - s]; }
-  if (act === 'sauter') { const s = Math.abs(Math.sin(p * TAU)); r.dy = -s * 120; r.arms = [2.5 * s, 2.5 * s]; }
-  if (act === 'saluer') { const e = Math.min(1, p * 6, (1 - p) * 6); r.arms = [.32, lerp(.32, 2.5 + Math.sin(k * 11) * .35, e)]; }
-  if (act === 'tourner') { const s = Math.cos(p * TAU * 2); r.sx = Math.abs(s) < .12 ? .12 * (s < 0 ? -1 : 1) : s; }
-  if (act === 'tomber') { const e = p < .5 ? (p / .5) ** 2 : 1, b = p > .5 ? Math.sin((p - .5) / .5 * Math.PI) : 0; r.rot = e * 1.5 - b * .12; r.dy = -b * 22; r.arms = [1.6 * Math.min(1, p * 3), 1.6 * Math.min(1, p * 3)]; }
-  if (act === 'trembler') { r.dx = Math.sin(k * 55) * 5; r.arms = [.9, .9]; } return r;
+  const r = { dx: 0, dy: 0, rot: 0, sx: 1, sq: 0, tour: 0, tilt: 0, lean: 0, arms: null }; if (!act || k == null || k < 0) return r; const p = k / D; if (p >= 1) return r;
+  if (act === 'danser') { const s = Math.sin(k * 6), e = Math.min(1, k * 3, (D - k) * 3), v = Math.sin(k * 6 + .9); r.dx = s * 16 * e; r.dy = -Math.abs(s) * 16 * e; r.rot = s * .05 * e; r.arms = [lerp(.3, 1.7 + v, e), lerp(.3, 1.7 - v, e)]; r.tour = Math.sin(k * 3) * 34 * e; r.lean = -s * 16 * e; r.tilt = s * 9 * e; r.sq = (Math.cos(k * 12) * .06 - .01) * e; r.expr = 'rire'; }
+  if (act === 'sauter') {
+    r.sq = suite([[0, 0], [.2, .17], [.3, -.13], [.5, -.05], [.72, -.1], [.8, .17], [.98, .14], [1.06, -.1], [1.22, -.04], [1.4, -.07], [1.47, .13], [1.65, -.03], [1.8, 0]], k); const v = (a, b, h) => k > a && k < b ? h * 4 * (k - a) * (b - k) / (b - a) ** 2 : 0; r.dy = -v(.26, .76, 135) - v(1.02, 1.44, 78);
+    const h = suite([[0, .3], [.2, -.5], [.4, 2.6], [.7, 2.3], [.82, .7], [.98, .1], [1.15, 2.5], [1.4, 2.1], [1.5, .7], [1.8, .3]], k); r.arms = [h, h]; r.expr = 'rire'; }
+  if (act === 'saluer') { const e = Math.min(1, p * 6, (1 - p) * 6); r.arms = [.32, lerp(.32, 2.5 + Math.sin(k * 11) * .35, e)]; r.tilt = -6 * e; r.sq = -.035 * e; r.tour = -12 * e; if (e > .5) r.expr = 'rire'; }
+  if (act === 'tourner') { const q = suite([[0, 0], [.22, -.05], [1.45, 1.03], [1.8, 1]], k); r.tour = q * 720; r.sx = Math.cos(q * TAU * 2); if (Math.abs(r.sx) < .12) r.sx = .12 * (r.sx < 0 ? -1 : 1); const e = Math.min(1, k * 4, (D - k) * 4); r.arms = [lerp(.3, 1.35, e), lerp(.3, 1.35, e)]; r.expr = 'rire'; r.flot = 1.6 * e; }
+  if (act === 'tomber') { const e = p < .5 ? (p / .5) ** 2 : 1, b = p > .5 ? Math.sin((p - .5) / .5 * Math.PI) : 0; r.rot = e * 1.5 - b * .12; r.dy = -b * 22; const h = 1.6 + (p < .5 ? Math.sin(k * 26) * .7 : 0); r.arms = [h, h]; r.expr = p < .6 ? 'surpris' : 'triste'; r.sq = p > .5 && p < .68 ? .07 : 0; }
+  if (act === 'trembler') { r.dx = Math.sin(k * 55) * 4; r.mains = [[34, 52], [34, 58]]; r.expr = 'peur'; r.sq = .05; r.lean = -10; } if (act === 'relever') { r.expr = p < .5 ? 'triste' : 'content'; r.sq = Math.sin(p * Math.PI) * .06; } return r;
 }
+/* gestes des mains : [écart, hauteur sous l'épaule, vers l'avant, exact, forme] pour la main arrière puis avant */
+const GESTES = [[[84, 128], [112, 66, 20, 0, 'ouv']], [[108, 74, 10, 0, 'ouv'], [116, 60, 20, 0, 'ouv']], [[84, 126], [96, 6, 30, 0, 'doigt']], [[70, 104], [124, 34, 10, 0, 'ouv']], [[112, 40, 0, 0, 'ouv'], [84, 116]]];
+const POSES = { colere: [[[62, 98], [62, 98]], [[118, 60], [110, 10, 30, 0, 'doigt']]], surprise: [[[112, -18, 0, 0, 'ouv'], [112, -26, 0, 0, 'ouv']], [[104, 30, 0, 0, 'ouv'], [108, 18, 0, 0, 'ouv']]], cri: [[[86, -34, 20, 0, 'ouv'], [86, -40, 20, 0, 'ouv']], [[124, 20, 0, 0, 'ouv'], [124, 4, 0, 0, 'ouv']]], chuchote: [[[84, 128], [40, -6, 60, 0, 'ouv']]], peur: [[[34, 42], [34, 46]], [[42, 20], [42, 28]]], triste: [[[74, 134], [74, 134]], [[36, 60], [74, 134]]], joie: [[[120, -30, 0, 0, 'ouv'], [120, -44, 0, 0, 'ouv']], [[108, 60, 0, 0, 'ouv'], [116, 6, 0, 0, 'ouv']]] };
+const melange = (a, b, k) => a.map((v, i) => [lerp(v[0], b[i][0], k), lerp(v[1], b[i][1], k), lerp(v[2] || 0, b[i][2] || 0, k), 0, (k > .5 ? b : a)[i][4] || '']);
+const REPOS_MAINS = [[86, 128], [86, 128]];
+function gestes(k, emo, n) { // enchaîne des gestes pendant que le personnage parle
+  const L = POSES[emo] || GESTES, pas = POSES[emo] ? 1.3 : 1.05, i = Math.floor(k / pas), q = clamp((k - i * pas) / .3, 0, 1), e = 1 + 1.9 * (q - 1) ** 3 + .9 * (q - 1) ** 2, g = j => j < 0 ? REPOS_MAINS : L[(j * (POSES[emo] ? 1 : 2) + n) % L.length]; return melange(g(i - 1), g(i), e);
+}
+/* forme de la bouche d'après les lettres qui sont en train d'être dites */
+function levres(txt, k, duree) { const T = String(txt || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), n = T.length; if (!n) return null; const i = Math.floor(clamp(k / duree, 0, .999) * n); if (/[.,!?;:]/.test(T[i]) || 'mbp'.includes(T[i])) return [.1, 'M']; for (let j = 0; j < 3; j++) { const l = T[(i + j) % n]; if (l === 'a') return [.95, 'A']; if ('ouw'.includes(l)) return [.7, 'O']; if ('eiy'.includes(l)) return [.6, 'E']; } return [.25, 'M']; }
+const EMO_EXPR = { colere: 'fache', surprise: 'surpris', peur: 'peur', triste: 'triste', joie: 'rire', rigole: 'rire', tendre: 'amoureux', moqueur: 'malin', degoute: 'degoute', pleure: 'pleure', timide: 'timide', fatigue: 'fatigue', rage: 'rage', kawaii: 'kawaii', blase: 'blase', hypno: 'hypno', gene: 'gene' };
+Object.assign(POSES, { kawaii: [[[34, 34], [34, 34]], [[40, 18], [40, 18]]], blase: [[[84, 130], [84, 130]], [[84, 130], [104, 70, 0, 0, 'ouv']]], hypno: [[[34, 26, 78, 0, 'ouv'], [34, 26, 78, 0, 'ouv']]], gene: [[[84, 128], [44, -40]], [[84, 128], [50, -44]]], rage: [[[96, -20, 20, 0, 'ouv'], [96, -28, 20, 0, 'ouv']], [[70, 60, 40, 0, 'ouv'], [70, 50, 50, 0, 'ouv']]], rigole: [[[58, 74], [58, 74]], [[112, 40, 0, 0, 'ouv'], [58, 70]]], tendre: [[[30, 62], [34, 58]], [[84, 128], [104, 50, 20, 0, 'ouv']]], moqueur: [[[66, 100], [100, 8, 30, 0, 'doigt']], [[66, 100], [66, 100]]], degoute: [[[104, 50, 0, 0, 'ouv'], [96, 34, 30, 0, 'ouv']]], pleure: [[[46, -8], [46, -8]], [[52, 6], [52, 6]]], timide: [[[24, 104], [28, 100]], [[24, 110], [28, 106]]], fatigue: [[[72, 136], [72, 136]], [[72, 136], [44, 8]]] });
 /* transformation complète d'un élément à l'écran */
 function pose(st) { const ap = actPose(st.act, st.actT, ACTS[st.act]?.[1] || 1), rot = (st.rot || 0) + ap.rot, dir = st.flip ? -1 : 1; return { ap, rot, dir, x: st.x + ap.dx * st.s, y: st.y + ap.dy * st.s - Math.abs(Math.sin(rot)) * 30 * st.s, sc: st.s * (st.pop ?? 1) }; }
 function tete(it, S) { // centre du visage dans le décor, sommet du crâne et taille
@@ -91,11 +110,29 @@ function camCible(sc, S, cam) {
   l.forEach(i => { const b = cadre(i, cam.plan === 'gros'); if (x0 == null) [x0, y0, x1, y1] = b; else { x0 = Math.min(x0, b[0]); y0 = Math.min(y0, b[1]); x1 = Math.max(x1, b[2]); y1 = Math.max(y1, b[3]); } });
   const z = clamp(Math.min(W * .86 / (x1 - x0), H * (cam.plan === 'gros' ? .92 : .84) / (y1 - y0)), 1, 7); return { x: clamp((x0 + x1) / 2, W / 2 / z, W - W / 2 / z), y: clamp((y0 + y1) / 2, H / 2 / z, H - H / 2 / z), z };
 }
-function drawItem(c, it, st, o) { // o : {t, mouth, alpha, amis}
-  const f = cfgOf(it.ref), h = parseInt(it.uid.slice(-3), 36) % 100 / 10, P = pose(st), ap = P.ap, t = o.t; c.save(); c.globalAlpha *= (o.alpha ?? 1);
-  c.translate(P.x, P.y); c.rotate(P.rot * P.dir); c.scale(P.sc * ap.sx * (it.ref.k === 't' ? 1 : P.dir), P.sc); c.lineJoin = 'round';
-  const pp = (it, st, m) => { const h = parseInt(it.uid.slice(-3), 36) % 100 / 10; return { t: t + h, walk: st.walk, wp: st.wp, run: st.run, expr: st.expr, mouth: m || 0, blink: (t + h) % 3.7 < .13, arms: actPose(st.act, st.actT, ACTS[st.act]?.[1] || 1).arms || (st.rot > .5 ? [1.6, 1.6] : null), hold: st.hold, noShadow: ap.dy < -40 || P.rot > .5 }; };
-  if (f) { const p = pp(it, st, o.mouth); if (VEHIC[st.ride]) drawVehicule(c, st.ride, [{ f, p }, ...(o.amis || []).map(a => ({ f: cfgOf(a.it.ref), p: pp(a.it, a.st, a.m) }))], t + h, st.wp); else drawPerso(c, f, p); }
+/* tout ce que le personnage exprime à cet instant : angles du corps et de la tête, regard, mains, visage */
+function jeu(it, st, o) { // o : { t, mouth, dit: { k, emo, vm }, vers: { x, y } endroit regardé, vues }
+  const f = cfgOf(it.ref), h = parseInt(it.uid.slice(-3), 36) % 100 / 10, ap = actPose(st.act, st.actT, ACTS[st.act]?.[1] || 1), t = o.t + h, H = st.flip ? -1 : 1, d = o.dit, emo = d?.emo, w = st.walk || 0, couche = Math.abs(st.rot) > .5, roule = !!st.ride, libre = !ap.arms && !ap.mains && !st.hold && !w && !couche && !roule;
+  const p = { t, walk: w, wp: st.wp, run: st.run, expr: ap.expr && !d ? ap.expr : EMO_EXPR[emo] || st.expr, mouth: o.mouth || 0, vm: d?.vm, emo, blink: t % 3.7 < .13 || t % 9.1 < .1, arms: ap.arms || (couche ? [1.6, 1.6] : null), hold: st.hold, H: roule ? 1 : H, noShadow: ap.dy < -40 || Math.abs(st.rot + ap.rot) > .5, sq: ap.sq + (st.sq || 0), tilt: ap.tilt, lean: ap.lean + (st.lean || 0), flot: ap.flot || 0 };
+  let yaw = roule ? 48 : lerp(30, st.run ? 74 : 62, w), th = roule ? 40 : lerp(26, st.run ? 66 : 54, w), gx = 0, gy = 0; const e = p.expr; // angles vers l'avant du personnage
+  if (o.vers && !couche && !ap.tour) { const dx = (o.vers.x - st.x) * H, dy = o.vers.y - st.y, av = Math.sign(dx) || 1; th = av * (Math.abs(dx) < 60 ? 14 : 50); if (!roule && !w) yaw = av < 0 ? -6 : 40; gx = av * .55; gy = clamp(dy / 260, -.5, .5); if (d && t % 4.2 > 3.4) { th *= .35; gx = 0; } } else if (!w && t % 7 > 5.6) gx = Math.sin(t) > 0 ? .7 : -.7; // petit regard ailleurs
+  if (['triste', 'pleure', 'fatigue', 'timide'].includes(e)) { gy = .6; p.tilt += e === 'timide' ? 8 : 5; p.sq += .02; } if (e === 'pleure') { p.sq += Math.sin(t * 9) * .012; p.lean += 6; } if (e === 'degoute') p.lean -= 8; if (e === 'timide' || e === 'gene') gx = -.6; if (e === 'blase') { gx = .7; gy = -.1; p.tilt -= 3; } if (e === 'pierre') { gx = 0; p.blink = false; } if (e === 'fatigue') p.sq += .025; if (e === 'fache') p.lean += 6; if (e === 'peur' && !st.act) p.lean -= 6; if (e === 'surpris') p.sq -= .03;
+  if (d) {
+    const s = Math.sin(d.k * 5.3 + h) + Math.sin(d.k * 3.1); p.tilt += s * (emo === 'triste' || emo === 'chuchote' ? 1.5 : 4); p.sq -= .02 * (o.mouth || 0) * (emo === 'cri' || emo === 'colere' ? 2.4 : 1); p.brow = Math.max(0, s * .5);
+    if (emo === 'cri') p.lean += 12; if (emo === 'chuchote') { p.lean += 16; p.sq += .05; p.malin = true; } if (emo === 'peur') p.lean -= 10; if (emo === 'surprise' && d.k < .5) p.sq -= .1 * Math.sin(d.k / .5 * Math.PI); if (libre) p.mains = gestes(d.k, emo, Math.floor(h));
+  } else if (libre && f.move !== 'fauteuil') { const P = { fache: 'colere', peur: 'peur', pleure: 'pleure', timide: 'timide', triste: 'triste', rage: 'rage', explose: 'colere', gele: 'peur', malade: 'timide', bave: 'tendre', kawaii: 'kawaii', hypno: 'hypno', gene: 'gene', fontaine: 'triste' }[e]; if (P) p.mains = POSES[P][0]; else if (e === 'rire') { const v = 100 + Math.sin(t * 9) * 5; p.mains = [[86, v, 0, 0, 'ouv'], [86, v, 0, 0, 'ouv']]; } }
+  if (ap.mains) p.mains = ap.mains; if (e === 'rire' && !w && !st.act) p.sq += Math.sin(t * 13) * .014;
+  let y = yaw, z = th, m = p.mains;
+  if (!roule) { y *= H; z *= H; p.lean *= H; p.tilt *= H; gx *= H; }
+  if (!roule && o.vues) { // on ne saute jamais d'une pose à l'autre
+    const V = o.vues.get(it.uid), dt = V ? o.t - V.t : 1; if (V && dt >= 0 && dt < .2) { const a = 1 - Math.exp(-dt * 13); y = lerp(V.y, y, a); z = lerp(V.z, z, 1 - Math.exp(-dt * 17)); gx = lerp(V.gx, gx, a); p.te = V.e === e ? V.te + dt : 0; if (m || V.m) { m = melange(V.m || REPOS_MAINS, m || REPOS_MAINS, a); if (!p.mains && (!libre || Math.abs(m[0][1] - 128) + Math.abs(m[1][1] - 128) + Math.abs(m[1][0] - 86) < 6)) m = null; } } o.vues.set(it.uid, { t: o.t, y, z, gx, m, e, te: p.te ?? 9 });
+  }
+  return Object.assign(p, { yaw: y + ap.tour * H, th: z + ap.tour * H * (st.act === 'tourner' ? 1 : .4), gx, gy, mains: m });
+}
+function drawItem(c, it, st, o) { // o : {t, mouth, dit, vers, vues, alpha, amis}
+  const f = cfgOf(it.ref), h = parseInt(it.uid.slice(-3), 36) % 100 / 10, P = pose(st), ap = P.ap, t = o.t, volume = f && !f.dessin, V = f && VEHIC[st.ride], dir = it.ref.k === 't' || volume && !V ? 1 : P.dir; c.save(); c.globalAlpha *= (o.alpha ?? 1);
+  c.translate(P.x, P.y); c.rotate(P.rot * P.dir); c.scale(P.sc * (volume ? 1 : ap.sx) * dir, P.sc); if (!volume && ap.sq) c.scale(1 + ap.sq * .7, 1 - ap.sq); c.lineJoin = 'round';
+  if (f) { const p = jeu(it, st, o); if (V) drawVehicule(c, st.ride, [{ f, p }, ...(o.amis || []).map(a => ({ f: cfgOf(a.it.ref), p: jeu(a.it, { ...a.st, flip: st.flip, x: st.x - 60 * P.dir }, a.o) }))], t + h, st.wp); else drawPerso(c, f, p); }
   else if (it.ref.k === 'o') { const ob = OBJETS[it.ref.id]; if (o.mouth) c.scale(1 + o.mouth * .04, 1 - o.mouth * .05); ob && ob.d(c, { nuit: o.nuit, t: t + h, walk: st.walk, wp: st.wp }); }
   else if (it.ref.k === 't') { c.font = TFONT; c.textAlign = 'center'; c.lineWidth = 16; c.strokeStyle = '#17324d'; c.strokeText(it.ref.text, 0, -28); c.fillStyle = it.ref.color || '#ffc93c'; c.fillText(it.ref.text, 0, -28); }
   else { const im = imgOf(it.ref.a); if (st.walk) c.rotate(Math.sin(st.wp) * .05 * st.walk); if (o.mouth) c.scale(1 + o.mouth * .04, 1 - o.mouth * .06); if (im) c.drawImage(im, -120 * im.width / im.height, -240, 240 * im.width / im.height, 240); }
@@ -107,16 +144,20 @@ function rendre(c, sc, S, o) {
   let cam = { x: W / 2, y: H / 2, z: 1 }; if (o.cam) { cam = camCible(sc, S, S.cam); if (S.cam2) { const b = camCible(sc, S, S.cam2), k = S.camK; cam = { x: lerp(cam.x, b.x, k), y: lerp(cam.y, b.y, k), z: Math.exp(lerp(Math.log(cam.z), Math.log(b.z), k)) }; } }
   c.save(); c.translate(W / 2, H / 2); c.scale(cam.z, cam.z); c.translate(-cam.x, -cam.y); const nuit = S.meteo2 ? lerp(+(S.meteo === 'nuit'), +(S.meteo2 === 'nuit'), S.meteoK) : +(S.meteo === 'nuit'); drawDecor(c, sc.bg, o.t, imgOf, defilable(sc.bg) ? S.off : 0, nuit);
   const met = a => { const k = S.meteo2 ? S.meteoK : 0; if (S.meteo2 !== S.meteo) drawMeteo(c, S.meteo, o.t, 1 - k, a, sc.bg); if (S.meteo2) drawMeteo(c, S.meteo2, o.t, S.meteo2 === S.meteo ? 1 : k, a, sc.bg); }; met(true);
+  /* qui regarde qui : on se tourne vers celui qui parle, et celui qui parle vers le plus proche */
+  const la = sc.items.filter(i => cfgOf(i.ref) && S.m.get(i.uid)?.vis), parleurs = la.filter(i => o.dits?.[i.uid]), actif = la.find(i => S.m.get(i.uid).act), ou = u => { const s = S.m.get(u), v = chauffeur(S, s); return v ? { x: v.x - 60 * (v.flip ? -1 : 1), y: v.y } : s; };
+  const vers = it => { const P0 = ou(it.uid), autres = l => l.filter(i => i !== it).sort((a, b) => Math.abs(ou(a.uid).x - P0.x) - Math.abs(ou(b.uid).x - P0.x))[0], q = o.dits?.[it.uid] ? autres(parleurs) || autres(la) : autres(parleurs) || (actif && actif !== it ? actif : null); return q ? ou(q.uid) : null; };
+  const pour = it => ({ t: o.t, mouth: o.mouths?.[it.uid], dit: o.dits?.[it.uid], vers: vers(it), vues: o.vues });
   for (const it of sc.items) {
     let st = S.m.get(it.uid); if (!st) continue; if (!st.vis) { if (o.editeur) drawItem(c, it, st, { t: 0, alpha: .28 }); continue; } if (cfgOf(it.ref) && chauffeur(S, st)) continue;
     if (S.off && it.ref.k === 'o' && !CIEL.includes(it.ref.id) && !st.walk) { const P = W + 520; st = { ...st, x: (((st.x - S.off + 260) % P) + P) % P - 260 }; }
-    const amis = VEHIC[st.ride] ? sc.items.filter(a => { const s = S.m.get(a.uid); return s && s.vis && s.ride === 'avec:' + it.uid && cfgOf(a.ref); }).slice(0, 1).map(a => ({ it: a, st: S.m.get(a.uid), m: o.mouths?.[a.uid] })) : null;
-    drawItem(c, it, st, { t: o.t, mouth: o.mouths?.[it.uid], amis, nuit: nuit > .5 || sc.bg.k === 'nuit' });
+    const amis = VEHIC[st.ride] ? sc.items.filter(a => { const s = S.m.get(a.uid); return s && s.vis && s.ride === 'avec:' + it.uid && cfgOf(a.ref); }).slice(0, 1).map(a => ({ it: a, st: S.m.get(a.uid), o: pour(a) })) : null;
+    drawItem(c, it, st, { ...pour(it), amis, nuit: nuit > .5 || sc.bg.k === 'nuit' });
   }
   for (const it of sc.items) { const st = S.m.get(it.uid); if (!st?.vis || !st.fx || !cfgOf(it.ref) && it.ref.k !== 'i') continue; const q = tete(it, S); c.save(); c.translate(q.haut.x, Math.min(q.haut.y, q.y - q.r * .8)); const k = q.r / 62; c.scale(k, k); drawEffet(c, st.fx, o.t, st.rot > .5 ? 60 : 190); c.restore(); }
   met(false); if (!o.over) { c.restore(); papier(c); } else { papier(c); o.over(c); c.restore(); } if (o.bulle) drawBulle(c, sc, o.bulle, S, cam);
 }
-function wrap(c, text, max) { const out = []; for (const para of String(text).split('\n')) { let l = ''; for (let w of para.split(/\s+/)) { while (c.measureText(w).width > max && w.length > 1) { let n = w.length; while (n > 1 && c.measureText(w.slice(0, n)).width > max) n--; if (l) { out.push(l); l = ''; } out.push(w.slice(0, n)); w = w.slice(n); } const q = l ? l + ' ' + w : w; if (c.measureText(q).width > max && l) { out.push(l); l = w; } else l = q; } out.push(l); } return out; }
+function wrap(c, text, max) { const out = []; for (const para of String(text).replace(/ ([?!:;»])/g, '\u00a0$1').split('\n')) { let l = ''; for (let w of para.split(/[ \t]+/)) { while (c.measureText(w).width > max && w.length > 1) { let n = w.length; while (n > 1 && c.measureText(w.slice(0, n)).width > max) n--; if (l) { out.push(l); l = ''; } out.push(w.slice(0, n)); w = w.slice(n); } const q = l ? l + ' ' + w : w; if (c.measureText(q).width > max && l) { out.push(l); l = w; } else l = q; } out.push(l); } return out; }
 function drawBulle(c, sc, b, S, cam) {
   const it = b.uid && itemIn(sc, b.uid); c.save(); let fs = 34, L; const max = it ? 430 : 980;
   do { c.font = `700 ${fs}px ui-rounded,"Trebuchet MS",sans-serif`; L = wrap(c, b.text, max); fs -= 3; } while (L.length > 5 && fs > 17); fs += 3;
@@ -131,39 +172,55 @@ function drawBulle(c, sc, b, S, cam) {
 }
 
 /* ---------- Lecture ---------- */
+/* la ligne de son : chaque son est accroché à une brique (at), ou au début de la scène (at vide) */
+const sonsEn = (sc, ids) => (sc.sons || []).filter(s => ids ? ids.includes(s.at) : !s.at || !sc.bricks.some(b => b.id === s.at));
+const nuitEn = S => S.meteo === 'nuit';
 class Lecteur { // o : {from, only, debut, fin, dest, muet, onEnd}
   constructor(film, canvas, o = {}) { Object.assign(this, { film, cv: canvas, c: canvas.getContext('2d'), o, i: o.from || 0, last: o.only ? o.from : film.scenes.length - 1, dead: false }); }
   async prepare() { for (const s of this.film.scenes) { for (const b of s.bricks) if (b.kind === 'rec') try { await loadSon(b.a); } catch (e) { } for (const x of [s.bg.a, ...s.items.map(i => i.ref.a)]) if (x) { imgOf(x); await imgs.get(x).p; } } }
   start() {
-    this.dests = AC ? [AC.destination] : []; if (this.o.dest) this.dests.push(this.o.dest); this.mus = new Musique(this.film.music, this.dests); this.amb = new Ambiance(this.dests); this.snap = document.createElement('canvas'); this.snap.width = this.cv.width; this.snap.height = this.cv.height;
+    this.dests = AC ? [AC.destination] : []; if (this.o.dest) this.dests.push(this.o.dest); this.mus = new Musique(this.film.music, this.dests); this.amb = new Ambiance(this.dests); this.auto = this.film.bruits !== false; this.br = new Bruiteur(this.dests); this.pas = new Map(); this.snap = document.createElement('canvas'); this.snap.width = this.cv.width; this.snap.height = this.cv.height;
     this.t0 = this.tp = performance.now(); this.enter(this.t0); const f = n => { if (this.dead) return; try { this.frame(n); } catch (e) { console.error(e); return this.stop(); } this.raf = requestAnimationFrame(f); }; this.raf = requestAnimationFrame(f);
   }
   enter(now) {
-    const s = this.sc = this.film.scenes[this.i], first = this.i === (this.o.from || 0), n = first ? this.o.debut || 0 : 0; this.s0 = now; this.S = etatApres(s, n); this.bi = n; this.run = []; this.vit = 0;
+    const s = this.sc = this.film.scenes[this.i], first = this.i === (this.o.from || 0), n = first ? this.o.debut || 0 : 0; this.s0 = now; this.S = etatApres(s, n); this.bi = n; this.run = []; this.vit = 0; this.vues = new Map(); this.pas.clear(); const am = s.sons?.filter(x => x.k === 'amb') || []; let v = sonsEn(s).find(x => x.k === 'amb')?.v; for (let j = 0; j < n; j++) v = am.find(x => x.at === s.bricks[j].id)?.v || v; this.ambi = v || null; this.reglerAmb(); if (!n) this.effets(sonsEn(s));
+    if (this.auto && !first && s.trans === 'volet') this.br.joue('fouet');
     this.trans = first ? 'coupe' : s.trans && s.trans !== 'auto' ? s.trans : 'fondu'; this.td = this.trans === 'coupe' ? 0 : .8; if (this.td) this.snap.getContext('2d').drawImage(this.cv, 0, 0); this.next = this.td + (s.bricks.length ? .5 : 2.4); this.finS = null;
   }
+  reglerAmb() { this.amb.choisir(this.ambi || (this.auto && ambDuDecor(this.sc.bg, nuitEn(this.S))) || null, !this.ambi); }
+  effets(l) { for (const s of l) if (s.k === 'sfx') this.br.joue(s.v); else { this.ambi = s.v; this.reglerAmb(); } }
+  parole(r, b) { // l'iPad dit la phrase
+    const lt2 = () => (performance.now() - this.s0) / 1000, muet = () => { r.muet = true; r.on = true; r.D = lt2() - r.t0 + r.est; }; r.muetFn = muet; r.t1 = lt2();
+    parler(b.text, b.v, { start: () => r.on = true, morceau: (t, d) => { r.txt = t; r.te = d; r.dk = lt2() - r.t0; }, end: ok => { if (ok || r.on) r.done = true; else muet(); } }, b.emo);
+  }
   lance(b, lt) {
-    const r = { b, t0: lt, D: dureeB(b, this.S) }; if (b.k === 'say') { r.D = 2;
-      if (b.kind === 'rec') { const s = sons.get(b.a); if (!s) r.D = .1; else { const n = AC.createBufferSource(); n.buffer = s.buf; this.dests.forEach(d => n.connect(d)); n.start(); r.src = n; r.env = s.env; r.at = AC.currentTime; r.D = s.buf.duration + .15; } }
-      else if (b.kind === 'synth') { r.est = dureeTexte(b.text, b.v.rate); const muet = () => { r.muet = true; r.on = true; r.D = lt2() - r.t0 + r.est; }, lt2 = () => (performance.now() - this.s0) / 1000; if (this.o.muet || !synthe() || this.run.some(x => x.b.kind === 'synth' && !x.muet)) { r.muet = true; r.on = true; r.D = r.est; } else { r.D = r.est * 2.4 + 5; r.muetFn = muet; parler(b.text, b.v, { start: () => r.on = true, end: ok => { if (ok || r.on) r.done = true; else muet(); } }); } }
+    const r = { b, t0: lt, D: dureeB(b, this.S) }; if (this.auto) for (const x of bruitsBrique(b, itemIn(this.sc, b.uid))) this.br.joue(...x); if (b.k === 'say') { r.D = 2;
+      const E = EMO[b.emo], av = this.auto && E?.avant && b.uid ? E.dur : 0; if (av) this.br.joue(E.avant, 0, .9, timbre(cfgOf(itemIn(this.sc, b.uid)?.ref || {}))); r.av = av;
+      if (b.kind === 'rec') { const s = sons.get(b.a); if (!s) r.D = .1; else { r.src = direEnregistre(s, b.emo, this.dests); r.env = s.env; r.at = AC.currentTime; r.D = r.src.d + .15; r.av = 0; } }
+      else if (b.kind === 'synth') { r.est = dureeDite(b.text, b.v, b.emo); if (this.o.muet || !synthe() || this.run.some(x => x.b.kind === 'synth' && !x.muet)) { r.muet = true; r.on = true; r.D = r.est; } else { r.D = r.est * 2.4 + 5 + av; if (av) r.attend = av; else this.parole(r, b); } }
       else r.D = clamp((b.text || '').length / 13 + 1.2, 1.8, 12); }
     this.run.push(r);
   }
+  bouge(r, b, k, m, dits) { // la bouche suit le son enregistré, ou les lettres du texte
+    if (r.on && r.dk == null) r.dk = k; let lv; if (r.env) { const v = r.env[Math.floor((AC.currentTime - r.at) * 30 * r.src.k)] || 0; lv = [v, v > .5 ? 'A' : ['E', 'O', 'E', 'A'][Math.floor(k * 7) % 4]]; } else if (b.kind === 'bulle') lv = k < r.D * .7 && levres(b.text, k, r.D * .7) || [0]; else lv = r.on && (r.txt ? k - r.dk < r.te && levres(r.txt, k - r.dk, r.te) : levres(b.text, (k - r.dk) % (r.est * 1.05), r.est)) || [0];
+    m[b.uid] = lv[0]; dits[b.uid] = { k, emo: b.emo, vm: lv[1] };
+  }
   frame(now) {
     const lt = (now - this.s0) / 1000, t = (now - this.t0) / 1000, dt = Math.min(.1, (now - this.tp) / 1000), B = this.sc.bricks, S = this.S; this.tp = now;
-    for (const r of [...this.run]) { if (r.muetFn && !r.on && !r.muet && lt - r.t0 > 1.8) r.muetFn(); if (r.done || lt - r.t0 >= r.D) { if (r.b.kind === 'synth' && !r.done && !r.muet) taire(); appliquer(S, r.b); this.run.splice(this.run.indexOf(r), 1); if (!this.run.length) this.next = lt + (r.b.k === 'say' ? .25 : .08); } }
-    if (!this.run.length && lt >= this.next) { if (this.bi < B.length && (this.o.fin == null || this.bi < this.o.fin)) { do this.lance(B[this.bi++], lt); while (this.bi < B.length && B[this.bi].avec); } else this.finS ??= lt + .9; }
-    const V = copie(S), m = {}; let bulle = null, parle = false;
-    for (const r of this.run) { const b = r.b, k = lt - r.t0; if (b.k !== 'say') { animer(V, S, b, k, r.D); continue; } if (b.kind !== 'bulle') parle = true; if (b.uid) m[b.uid] = r.env ? r.env[Math.floor((AC.currentTime - r.at) * 30)] || 0 : r.on ? clamp(Math.abs(Math.sin(k * 11)) * .75 + Math.sin(k * 23) * .25, 0, 1) : 0; if (b.text && (b.kind === 'bulle' || r.muet || this.film.subs)) bulle = b; }
+    for (const r of [...this.run]) { if (r.attend && lt - r.t0 >= r.attend) { r.attend = 0; this.parole(r, r.b); } if (r.muetFn && !r.on && !r.muet && lt - r.t1 > 1.8) r.muetFn(); if (r.done || lt - r.t0 >= r.D) { if (r.b.kind === 'synth' && !r.done && !r.muet) taire(); appliquer(S, r.b); this.run.splice(this.run.indexOf(r), 1); if (!this.run.length) this.next = lt + (r.b.k === 'say' ? .25 : .08); } }
+    if (!this.run.length && lt >= this.next) { if (this.bi < B.length && (this.o.fin == null || this.bi < this.o.fin)) { const ids = []; do { ids.push(B[this.bi].id); this.lance(B[this.bi++], lt); } while (this.bi < B.length && B[this.bi].avec); this.effets(sonsEn(this.sc, ids)); } else this.finS ??= lt + .9; }
+    const V = copie(S), m = {}, dits = {}; let bulle = null, parle = false;
+    for (const r of this.run) { const b = r.b, k = lt - r.t0; if (b.k !== 'say') { animer(V, S, b, k, r.D); continue; } if (b.kind !== 'bulle') parle = true; if (b.uid) this.bouge(r, b, k, m, dits); if (b.text && (b.kind === 'bulle' || r.muet || this.film.subs)) bulle = b; }
     /* décor qui défile : tout le monde avance sur place */
     const d = S.def && defilable(this.sc.bg) ? S.def : null; this.vit += clamp((d ? DEFIL[d.v] * d.dir : 0) - this.vit, -900 * dt, 900 * dt); S.off += this.vit * dt; V.off = S.off;
-    if (Math.abs(this.vit) > 8) for (const it of this.sc.items) { const st = S.m.get(it.uid), v = V.m.get(it.uid); if (!cfgOf(it.ref) && it.ref.k !== 'i' || v.walk) continue; if (st.rot) { v.x = st.x -= this.vit * dt; continue; } st.wp += Math.abs(this.vit) * dt / (20 * st.s); v.wp = st.wp; if (!v.act) { v.walk = Math.min(1, Math.abs(this.vit) / 200); v.run = Math.abs(this.vit) > 420; } v.flip = st.flip = this.vit < 0; }
-    this.mus.tick(parle); this.amb.tick(S.meteo, t, [...V.m.values()].some(x => x.vis && x.fx === 'nuage'));
-    const c = this.c, k = this.cv.width / W; c.setTransform(k, 0, 0, k, 0, 0); c.globalAlpha = 1; rendre(c, this.sc, V, { t, mouths: m, cam: true, bulle });
+    if (Math.abs(this.vit) > 8) for (const it of this.sc.items) { const st = S.m.get(it.uid), v = V.m.get(it.uid); if (!cfgOf(it.ref) && it.ref.k !== 'i' || v.walk) continue; if (st.rot) { v.x = st.x -= this.vit * dt; continue; } st.wp += Math.abs(this.vit) * dt / foulee(st, Math.abs(this.vit) > 420); v.wp = st.wp; if (!v.act) { v.walk = Math.min(1, Math.abs(this.vit) / 200); v.run = Math.abs(this.vit) > 420; } v.flip = st.flip = this.vit < 0; }
+    if (this.auto) { bruitsPas(this.sc, V, this.br, this.pas, S.meteo); if (!this.ambi) this.reglerAmb(); } else this.br.fin();
+    this.amb.tick(S.meteo, t, [...V.m.values()].some(x => x.vis && x.fx === 'nuage'), parle); this.mus.tick(parle, this.amb.couvre);
+    const c = this.c, k = this.cv.width / W; c.setTransform(k, 0, 0, k, 0, 0); c.globalAlpha = 1; rendre(c, this.sc, V, { t, mouths: m, dits, vues: this.vues, cam: true, bulle });
     if (lt < this.td) { const q = ease(lt / this.td); c.save(); if (this.trans === 'volet') { c.beginPath(); c.rect(W * q, 0, W, H); c.clip(); } else c.globalAlpha = 1 - q; c.drawImage(this.snap, 0, 0, W, H); if (this.trans === 'volet') box(c, W * q, 0, 8, H, '#fff'); c.restore(); }
     if (this.finS != null && lt >= this.finS) { if (this.i >= this.last) return this.stop(true); this.i++; this.enter(now); }
   }
-  stop(fini) { if (this.dead) return; this.dead = true; cancelAnimationFrame(this.raf); for (const r of this.run) try { r.src?.stop(); } catch (e) { } taire(); this.mus?.stop(); this.amb?.stop(); this.o.onEnd?.(!!fini); }
+  stop(fini) { if (this.dead) return; this.dead = true; cancelAnimationFrame(this.raf); for (const r of this.run) try { r.src?.stop(); } catch (e) { } taire(); this.mus?.stop(); this.amb?.stop(); this.br?.stop(); this.o.onEnd?.(!!fini); }
 }
 /* ---------- Films de la première version : les anciennes scènes d'un même décor deviennent des briques ---------- */
 function moderniser(f) {

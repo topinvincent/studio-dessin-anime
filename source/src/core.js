@@ -102,40 +102,14 @@ function choisirVoix(v) {
 }
 let utterKeep = null, voixVues = 0;
 const synthe = () => !!(window.speechSynthesis && window.SpeechSynthesisUtterance);
-function parler(text, v, cb = {}) { // à défaut de liste de voix, on demande simplement du français : iOS remplit la liste en retard
-  if (!synthe() || !String(text).trim()) return null; const q = choisirVoix(v), u = new SpeechSynthesisUtterance(text), S = speechSynthesis;
-  if (q.voice) u.voice = q.voice; u.lang = q.voice?.lang || 'fr-FR'; u.pitch = q.pitch; u.rate = q.rate; let fini = false; const fin = ok => { if (fini) return; fini = true; if (utterKeep === u) utterKeep = null; cb.end?.(ok); };
-  u.onstart = () => { voixVues++; cb.start?.(); }; u.onend = () => fin(true); u.onerror = () => fin(false); utterKeep = u; speechOK = true;
-  const go = () => { if (utterKeep === u) { try { S.resume?.(); S.speak(u); } catch (e) { fin(false); } } };
-  if (S.speaking || S.pending) { S.cancel(); setTimeout(go, 90); } else go(); return u;
+function parler(text, v, cb = {}, emo) { // à défaut de liste de voix, on demande simplement du français : iOS remplit la liste en retard
+  if (!synthe() || !String(text).trim()) return null; const q = choisirVoix(v), S = speechSynthesis, L = phraser(text, emo), me = {}; let fini = false, i = 0; utterKeep = me; speechOK = true; const fin = ok => { if (fini) return; fini = true; if (utterKeep === me) utterKeep = null; cb.end?.(ok); };
+  const suite = () => {
+    if (utterKeep !== me) return fin(false); if (i >= L.length) return fin(true); const m = L[i], u = me.u = new SpeechSynthesisUtterance(m.t); if (q.voice) u.voice = q.voice; u.lang = q.voice?.lang || 'fr-FR'; u.pitch = clamp(q.pitch * m.p, .05, 2); u.rate = clamp(q.rate * m.r, .3, 2); u.volume = m.v;
+    u.onstart = () => { voixVues++; if (!i) cb.start?.(); cb.morceau?.(m.t, dureeTexte(m.t, u.rate) - .2); }; u.onend = () => { i++; suite(); }; u.onerror = () => fin(false); try { S.resume?.(); S.speak(u); } catch (e) { fin(false); }
+  };
+  if (S.speaking || S.pending) { S.cancel(); setTimeout(suite, 90); } else suite(); return me;
 }
 function taire() { utterKeep = null; if (window.speechSynthesis && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel(); }
 const dureeTexte = (s, r = 1) => Math.max(1.3, String(s).length / (14 * r) + .3);
 
-/* ---------- Musique jouée par la page ---------- */
-const MUSIQUES = {
-  aucune: { n: 'Aucune' },
-  joyeuse: { n: 'Joyeuse', bpm: 126, root: 60, w: 'triangle', m: [0, 4, 7, 4, 9, 7, 4, 2, 5, 9, 12, 9, 7, 4, 2, -5], b: [0, 0, 5, 7] },
-  douce: { n: 'Douce', bpm: 72, root: 60, w: 'sine', m: [0, 7, 12, 16, 12, 7, 4, 7, -3, 4, 9, 12, 9, 4, 0, 4], b: [0, 0, -3, -3] },
-  aventure: { n: 'Aventure', bpm: 138, root: 57, w: 'square', m: [0, 0, 7, 0, 8, 7, 5, 3, 0, 0, 10, 0, 12, 10, 8, 7], b: [0, 0, -4, -2] },
-  mystere: { n: 'Mystère', bpm: 84, root: 57, w: 'sine', m: [0, null, 3, null, 6, null, 3, null, 1, null, 7, null, 6, 3, null, null], b: [0, 0, 1, 0] },
-  cirque: { n: 'Cirque', bpm: 150, root: 60, w: 'square', m: [7, 6, 7, null, 7, 6, 7, null, 7, 9, 7, 5, 4, null, 0, null], b: [0, 7, 0, 7] },
-};
-class Musique {
-  constructor(k, dests) { this.m = MUSIQUES[k]; if (!AC || !this.m || !this.m.m) { this.m = null; return; } this.g = AC.createGain(); this.g.gain.value = .9; dests.forEach(d => this.g.connect(d)); this.i = 0; this.next = AC.currentTime + .1; }
-  note(n, t, d, w, v) { const o = AC.createOscillator(), g = AC.createGain(); o.type = w; o.frequency.value = 440 * Math.pow(2, (n - 69) / 12); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .02); g.gain.exponentialRampToValueAtTime(.0008, t + d); o.connect(g); g.connect(this.g); o.start(t); o.stop(t + d + .05); }
-  tick(doux) {
-    if (!this.m) return; const m = this.m, s = 30 / m.bpm; this.g.gain.setTargetAtTime(doux ? .3 : .9, AC.currentTime, .15); if (this.next < AC.currentTime) this.next = AC.currentTime + .05;
-    while (this.next < AC.currentTime + .5) { const n = m.m[this.i % 16]; if (n != null) this.note(m.root + 12 + n, this.next, s * 1.7, m.w, m.w === 'square' ? .022 : .06); if (this.i % 4 === 0) this.note(m.root - 12 + m.b[(this.i >> 2) % 4], this.next, s * 3.6, 'triangle', .1); this.i++; this.next += s; }
-  }
-  stop() { if (!this.m) return; const g = this.g; g.gain.cancelScheduledValues(AC.currentTime); g.gain.setTargetAtTime(0, AC.currentTime, .15); setTimeout(() => g.disconnect(), 900); }
-}
-
-
-/* ---------- Bruit de la météo ---------- */
-let bruitBuf = null;
-class Ambiance {
-  constructor(dests) { if (!AC) return; if (!bruitBuf) { bruitBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate); const d = bruitBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } this.n = AC.createBufferSource(); this.n.buffer = bruitBuf; this.n.loop = true; this.f = AC.createBiquadFilter(); this.f.type = 'lowpass'; this.g = AC.createGain(); this.g.gain.value = 0; this.n.connect(this.f); this.f.connect(this.g); dests.forEach(d => this.g.connect(d)); this.n.start(); this.fl = -1; }
-  tick(m, t, tete) { if (!this.g) return; const n = AC.currentTime, k = { pluie: [.05, 2600], orage: [.085, 2000], vent: [.05 + .035 * Math.sin(t * 1.3), 480 + 200 * Math.sin(t * .9)] }[m] || (tete ? [.03, 3000] : [0, 800]); let v = k[0], f = k[1]; const q = t % 4.6; if (m === 'orage' && q > .25 && q < 2) { v += .5 * Math.exp(-(q - .25) * 2.2); f = 240; } this.g.gain.setTargetAtTime(Math.max(0, v), n, .08); this.f.frequency.setTargetAtTime(f, n, .08); }
-  stop() { if (!this.g) return; this.g.gain.setTargetAtTime(0, AC.currentTime, .1); const { n, g } = this; setTimeout(() => { try { n.stop(); g.disconnect(); } catch (e) { } }, 700); }
-}

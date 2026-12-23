@@ -34,12 +34,12 @@ function toucheImg() {
   } return TOUCHE = k;
 }
 function motif(c, img, id) { let m = motifs.get(c); if (!m) motifs.set(c, m = {}); return m[id] || (m[id] = c.createPattern(img, 'repeat')); }
-function touches(c, col, ang = .3, k = .5, a = 1) { // repeint la forme en cours avec les traces de pinceau
+function touches(c, col, ang = .3, k = .5, a = 1) { if (brut) a *= .42; // repeint la forme en cours avec les traces de pinceau
   const p = motif(c, toucheImg(), 't'), v = rvb(col) || [0, 0, 0]; if (!p) return; const s = Math.sin(ang) * k, q = Math.cos(ang) * k;
   p.setTransform({ a: q, b: s, c: -s, d: q, e: (v[0] * 3 + v[2]) % 251, f: (v[1] * 5 + v[0]) % 239 }); const g = c.globalAlpha; c.globalAlpha = g * a; c.fillStyle = p; c.fill(); c.globalAlpha = g;
 }
 function papier(c) { // grain du papier, sur toute l'image finie
-  if (!GRAIN) { GRAIN = document.createElement('canvas'); GRAIN.width = GRAIN.height = 256; const d = GRAIN.getContext('2d'), im = d.createImageData(256, 256), r = rng(5); for (let i = 0; i < im.data.length; i += 4) { const v = r(); im.data[i] = v > .5 ? 255 : 60; im.data[i + 1] = v > .5 ? 246 : 38; im.data[i + 2] = v > .5 ? 220 : 60; im.data[i + 3] = Math.abs(v - .5) * 46; } d.putImageData(im, 0, 0); }
+  if (!GRAIN) { GRAIN = document.createElement('canvas'); GRAIN.width = GRAIN.height = 256; const d = GRAIN.getContext('2d'), im = d.createImageData(256, 256), r = rng(5); for (let i = 0; i < im.data.length; i += 4) { const v = r(); im.data[i] = v > .5 ? 255 : 60; im.data[i + 1] = v > .5 ? 246 : 38; im.data[i + 2] = v > .5 ? 220 : 60; im.data[i + 3] = Math.abs(v - .5) * 20; } d.putImageData(im, 0, 0); }
   const p = motif(c, GRAIN, 'g'); if (!p) return; c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = p; c.fillRect(0, 0, c.canvas.width, c.canvas.height); c.restore();
 }
 
@@ -47,6 +47,7 @@ function papier(c) { // grain du papier, sur toute l'image finie
 const BRUIT = (() => { const r = rng(91), a = []; for (let i = 0; i < 256; i++) a.push(r() - .5); const b = a.map((v, i) => (a[(i + 255) & 255] + 2 * v + a[(i + 1) & 255]) / 4 * 2.4); return b; })();
 let graine = 7;
 function trace(c, q, ferme, amp) { // q : points rapprochés
+  if (!brut) amp *= .18;
   const s = graine, N = q.length; for (let i = 0; i < N; i++) { const u = i * .55, j = u | 0, f = u - j, m = amp * (ferme ? Math.min(1, i / 4, (N - i) / 4) : 1), x = q[i][0] + (BRUIT[(j + s) & 255] * (1 - f) + BRUIT[(j + 1 + s) & 255] * f) * m, y = q[i][1] + (BRUIT[(j + s + 97) & 255] * (1 - f) + BRUIT[(j + 98 + s) & 255] * f) * m; i ? c.lineTo(x, y) : c.moveTo(x, y); } if (ferme) c.closePath();
 }
 function courbe(p, ferme, n) { // courbe souple qui passe par tous les points
@@ -55,7 +56,11 @@ function courbe(p, ferme, n) { // courbe souple qui passe par tous les points
 }
 const boiteDe = p => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return [x0, y0, x1 - x0, y1 - y0]; };
 /* remplit la forme en cours : aplat, volume très doux, puis touches */
-function peindre(c, col, bb, ang = .9, force = 1) {
+const TRAIT = 2.8; // épaisseur du contour coloré
+function cerner(c, col, w = TRAIT, k = -.42) { const a = c.lineJoin; c.lineJoin = 'round'; c.strokeStyle = shade(col, k); c.lineWidth = w * 2; c.stroke(); c.lineJoin = a; }
+function peindre(c, col, bb, ang = .9, force = 1) { // objets : aplat et contour ; décors (brut) : peinture calme
+  if (!brut) { const m = bb ? Math.min(bb[2], bb[3]) : 0; if (rvb(col) && m > 9) cerner(c, G(col), clamp(m / 8, 1.2, TRAIT)); c.fillStyle = G(col); c.fill(); return; }
+  force *= .5; if (rvb(col) && bb && Math.min(bb[2], bb[3]) > 16 && bb[2] < 1100) cerner(c, col, 1.3, -.3);
   const k = G(col); if (!bb || !rvb(col)) { c.fillStyle = k; c.fill(); return; }
   const [x, y, w, h] = bb, m = Math.min(w, h), v = clamp(m / 60, .3, 1); if (!(w > .5 && h > .5)) { c.fillStyle = k; c.fill(); return; }
   const g = c.createLinearGradient(x, y, x + w * .5, y + h); g.addColorStop(0, shade(k, .13 * v)); g.addColorStop(.5, k); g.addColorStop(1, shade(k, -.13 * v)); c.fillStyle = g; c.fill();
@@ -87,6 +92,8 @@ function pointsRR(x, y, w, h, r) {
   r = Math.min(r, w / 2, h / 2); const q = [], pas = 7, cote = (a, b, d, e) => { const n = Math.max(1, Math.round(Math.hypot(d - a, e - b) / pas)); for (let i = 0; i < n; i++) q.push([lerp(a, d, i / n), lerp(b, e, i / n)]); }, coin = (X, Y, a) => { const n = r > 4 ? 5 : 2; for (let i = 0; i < n; i++) { const t = a + i / n * Math.PI / 2; q.push([X + Math.cos(t) * r, Y + Math.sin(t) * r]); } };
   cote(x + r, y, x + w - r, y); coin(x + w - r, y + r, -Math.PI / 2); cote(x + w, y + r, x + w, y + h - r); coin(x + w - r, y + h - r, 0); cote(x + w - r, y + h, x + r, y + h); coin(x + r, y + h - r, Math.PI / 2); cote(x, y + h - r, x, y + r); coin(x + r, y + r, Math.PI); return q;
 }
+/* plusieurs ronds qui ne font qu'une seule forme : contour d'abord, remplissage ensuite */
+function grappe(c, ronds, col) { for (const f of [1, 0]) { c.fillStyle = f ? shade(G(col), -.42) : G(col); for (const [x, y, r] of ronds) { c.beginPath(); c.arc(x, y, r + f * TRAIT, 0, TAU); c.fill(); } } }
 function rr(c, x, y, w, h, r, col) { c.beginPath(); graine = Math.round(w * 3 + h * 5) & 255; trace(c, pointsRR(x, y, w, h, Math.max(r, Math.min(w, h) * .12)), true, amp(Math.min(w, h))); peindre(c, col, [x, y, w, h], h > w * 1.2 ? 1.5 : .08); }
 function poly(c, pts, col) { const q = []; pts.forEach((p, i) => { const b = pts[(i + 1) % pts.length], n = Math.max(1, Math.round(Math.hypot(b[0] - p[0], b[1] - p[1]) / 7)); for (let k = 0; k < n; k++) q.push([lerp(p[0], b[0], k / n), lerp(p[1], b[1], k / n)]); }); const bb = boiteDe(pts); c.beginPath(); graine = (pts.length * 29) & 255; trace(c, q, true, amp(Math.min(bb[2], bb[3]))); peindre(c, col, bb, bb[3] > bb[2] ? 1.3 : .2); }
 const boule = (c, x, y, r, col) => ell(c, x, y, r, r, col);

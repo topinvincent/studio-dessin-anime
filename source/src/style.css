@@ -135,3 +135,17 @@ textarea:focus,input:focus{border-color:var(--ink);outline:0}
 
 #ptvie{display:flex;flex-direction:column;gap:10px}#ptvie p{margin:0}#ptvie .seg{display:flex;gap:6px;margin:0}#ptvie .seg .btn{flex:1;min-width:0;padding:6px 8px;font-size:.92em}.vis #ptap{max-width:210px}.fleches{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.fleches .btn{min-width:0;padding:0}.regle2{display:flex;align-items:center;gap:8px}.regle2 b{flex:1;text-align:center}
 @media (max-width:860px) and (orientation:portrait){#ptap,.vis #ptap{max-width:130px}#ptvie{max-height:52%}}@media (max-height:500px) and (orientation:landscape){.vis #ptap{max-width:100px}}
+
+/* ----- version 4 : la ligne de son au-dessus des briques ----- */
+#strip{height:172px}#briques{height:100%;align-items:flex-start;--s:38px}.etape,.dep{margin-top:var(--s);position:relative;flex:none}.dep{margin-right:5px}
+.sonl{position:absolute;left:0;right:-5px;top:calc(var(--s)*-1);height:calc(var(--s) - 5px);display:flex;align-items:center;gap:4px;padding:0 6px;font-size:.78em;font-weight:800;white-space:nowrap;overflow:hidden;background:#f1e6cf;color:#5b5040}.dep .sonl{border-radius:12px 0 0 12px}.etape:last-child .sonl{border-radius:0 12px 12px 0;right:0}
+.sonl u{text-decoration:none;opacity:.55;font-size:1.3em;margin:auto}.sonl span{overflow:hidden;text-overflow:ellipsis}.sonl em{font-style:normal;background:#fffaf0;color:var(--ink);border-radius:9px;padding:2px 6px;box-shadow:0 0 0 2px rgba(23,50,77,.18);overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:1.9em}
+.sonl.amb.lieu{background:#8fc4b8;color:#12382f}.sonl.amb.emo{background:#b9a3dc;color:#2b1a4d}.sonl.amb.auto{background:#d3e4d6;color:#4a6a5a;font-weight:700}.sonl.amb.rien{background:#d6d1c6}.sonl.amb.debut{border-radius:12px 0 0 12px;margin-left:1px}
+.etape.duo .sonl{left:-3px;right:-9px}.etape.duo:last-child .sonl{right:-3px}
+#ajouts{display:flex;flex-direction:column;gap:6px;flex:none}#ajouts .btn{height:70px;min-height:0}#strip #vue{height:88px;margin-top:56px;align-self:flex-start}
+.tiles.sons{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}.tiles.sons .tile{min-height:88px}.emo2{font-style:normal;font-size:2em;line-height:1.1}.tiles.emos{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}.tiles.emos .tile{min-height:var(--b)}.tiles.emos canvas{width:62px;height:62px}
+@media (max-width:560px){#strip{height:134px}#briques{--s:32px}#ajouts .btn{height:56px;font-size:.8em;padding:4px 8px;gap:4px}#strip #vue{height:64px;margin-top:46px}}
+@media (max-height:500px) and (orientation:landscape){#strip{height:100px}#briques{--s:25px}#ajouts .btn{height:42px;font-size:.85em;padding:2px 8px}#strip #vue{height:52px;margin-top:38px}}
+.etape.duo{margin-top:var(--s)}
+.dep .bk.depart{min-width:124px}
+@media (max-width:560px){.dep .bk.depart{min-width:96px}}

@@ -37,11 +37,21 @@ function aplats(cv, R = 5) {
 const plein = c => { c.beginPath(); c.rect(0, 0, c.canvas.width, c.canvas.height); };
 function peindreImage(src, photo, decor) { // src : toile de travail ; rend une toile peinte
   const w = src.width, h = src.height, o = toile(w, h), x = ctx2(o); if (decor) { x.fillStyle = '#fbf0d9'; x.fillRect(0, 0, w, h); } x.drawImage(src, 0, 0); if (photo) aplats(o, decor ? 6 : 5);
-  /* deux sens de pinceau, choisis selon la couleur : chaque zone a le sien */
-  const M = toile(w, h), y = ctx2(M); y.drawImage(o, 0, 0); const im = y.getImageData(0, 0, w, h), D = im.data; for (let p = 0; p < D.length; p += 4) if (((D[p] >> 5) * 3 + (D[p + 1] >> 5) * 5 + (D[p + 2] >> 5) * 7) % 3) D[p + 3] = 0; y.putImageData(im, 0, 0);
-  const k = decor ? 1.5 : .95; for (const [c, a] of decor ? [[x, .06], [y, .5]] : [[x, .35], [y, 1.25]]) { c.save(); c.globalCompositeOperation = 'source-atop'; plein(c); touches(c, '#8a6a4a', a, k, decor ? .7 : 1.25); c.restore(); } x.drawImage(M, 0, 0);
-  if (!decor) { x.save(); x.globalCompositeOperation = 'source-atop'; const g = x.createLinearGradient(0, 0, w * .5, h); g.addColorStop(0, 'rgba(255,244,214,.14)'); g.addColorStop(.5, 'rgba(255,244,214,0)'); g.addColorStop(1, 'rgba(52,30,72,.13)'); x.fillStyle = g; x.fillRect(0, 0, w, h); x.restore(); }
-  gouache(o, decor ? 7 : 8, !photo); return o;
+  gouache(o, decor ? 5 : 3, !photo); if (decor) { x.save(); x.globalCompositeOperation = 'source-atop'; plein(x); touches(x, '#8a6a4a', .06, 1.5, .4); x.restore(); return o; }
+  /* contour coloré autour de la silhouette, comme les autres personnages */
+  const S = toile(w, h), y = ctx2(S), e = clamp(h / 236 * 2.6, 2, 7); for (let i = 0; i < 20; i++) y.drawImage(o, Math.cos(i * TAU / 20) * e, Math.sin(i * TAU / 20) * e); for (let i = 0; i < 3; i++) y.drawImage(S, 0, 0); y.globalCompositeOperation = 'source-atop'; y.fillStyle = 'rgba(52,30,72,.5)'; y.fillRect(0, 0, w, h); y.globalCompositeOperation = 'source-over'; y.drawImage(o, 0, 0); return S;
+}
+/* anciens dessins : repeints une seule fois dans le style actuel, à partir de l'original gardé */
+const LOOK = 4;
+async function repeindre() {
+  let n = 0; for (const o of [...chars.values(), ...dessins.values()]) {
+    const d = o.cfg ? o.cfg.dessin : o; if (!d || d.look === LOOK || !d.brut) continue; const decor = d.sorte === 'decor';
+    try {
+      if (d.brut === d.a) { d.look = LOOK; continue; } imgOf(d.brut); await imgs.get(d.brut).p; const im = imgOf(d.brut); if (!im) continue; const k = toile(im.width, im.height); k.getContext('2d').drawImage(im, 0, 0);
+      const p = peindreImage(k, d.photo, decor), t = decor ? 'image/jpeg' : 'image/png', b = await new Promise(r => p.toBlob(r, t, .9)); if (!b) continue; const av = d.a, a = await saveBlob(await b.arrayBuffer(), t); imgOf(a); await imgs.get(a).p; d.a = a; d.look = LOOK; touch('chars', o); n++;
+      if (o === d) for (const f of films.values()) { let vu = false; for (const s of f.scenes || []) { if (s.bg?.a === av) { s.bg.a = a; vu = true; } for (const i of s.items || []) if (i.ref.a === av) { i.ref.a = a; vu = true; } } if (f.voix?.['i' + av]) { f.voix['i' + a] = f.voix['i' + av]; vu = true; } if (vu) touch('films', f); }
+    } catch (e) { console.error(e); } await sleep(30);
+  } if (n) refreshThumbs();
 }
 function rogner(cv, m = 8) { // enlève le vide autour
   const w = cv.width, h = cv.height, D = ctx2(cv).getImageData(0, 0, w, h).data; let x0 = w, y0 = h, x1 = -1, y1 = -1; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (D[(j * w + i) * 4 + 3] > 24) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; } if (x1 < 0) return null;
@@ -116,4 +126,4 @@ function drawDessin(c, f, p) {
   if (d.visage) { c.save(); c.translate(...P6(Tt, J.T)); c.rotate(Math.atan2(Tt[1], Tt[0])); poserVisage(c, f, p, t); c.restore(); }
   held(c, 1, p, ...P6(os[5], J.MD)); c.restore();
 }
-const hTete = f => f.dessin ? (1 - f.dessin.pts.T[1]) * 236 : 172;
+const hTete = f => f.dessin ? (1 - f.dessin.pts.T[1]) * 236 : f.move === 'fauteuil' ? 192 : 172;
