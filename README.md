@@ -3,7 +3,10 @@
 Une application web pour créer des dessins animés sans dessiner image par image, pensée pour les enfants et pour l'iPad.
 
 - Un style de film d'animation : grands ciels, contour brun, et le vent qui fait bouger cheveux, herbe et pétales.
-- 20 décors, de jour et de nuit. Neuf musiques originales : générique, combat, émotion, vieux Japon...
+- Une mise en scène de cinéma : lumières (coucher de soleil, suspense, rêve...), arrière-plan flou, plans de dos ou par-dessus l'épaule, bandes noires.
+- Six scènes toutes prêtes (surprise, poursuite, dispute, karaté, suspense, fin heureuse) qui posent plusieurs briques d'un coup.
+- Des actions : dormir, manger, écouter de la musique, faire du karaté, nager, danser...
+- 20 décors, de jour et de nuit. Neuf musiques originales : générique, combat, émotion, vieux Japon... La musique est éteinte au départ.
 - Un « Montage auto » facultatif : zooms, rythme et transitions ajoutés en un geste, et qui s'enlèvent de même.
 - Des visages de dessin animé : mâchoire qui tombe, yeux kawaii, hypnotisé, blasé...
 - Des voix avec 20 émotions, des bruitages automatiques et une ligne de son pour les ambiances.

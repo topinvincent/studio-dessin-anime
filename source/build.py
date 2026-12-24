@@ -20,6 +20,7 @@ html = f'''<!DOCTYPE html>
 {r('core.js')}
 {r('son.js')}
 {r('dessin.js')}
+{r('scene.js')}
 {r('moteur.js')}
 {r('crayon.js')}
 {r('montage.js')}
