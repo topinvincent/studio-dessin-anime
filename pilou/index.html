@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pilou">
+<meta name="theme-color" content="#1b2150">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone.png">
+<link rel="apple-touch-icon" href="icone.png">
+<title>Pilou</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;font-family:-apple-system,"SF Pro Rounded","Segoe UI",Roboto,sans-serif;background:#1b2150;color:#2b2140;touch-action:manipulation}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;background:radial-gradient(120% 80% at 50% 30%,#ffe9cf 0%,#ffd6b0 55%,#f4bf93 100%);transition:background 1.2s}
+#app.nuit{background:radial-gradient(120% 80% at 50% 30%,#4a5594 0%,#2b3470 55%,#1b2150 100%)}
+header{display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top) + 10px) 14px 6px;gap:8px}
+.pill{background:#ffffffb0;border-radius:30px;padding:9px 16px;font-size:17px;font-weight:700;color:#4b3220;border:0}
+#etat{font-size:13px;font-weight:600;max-width:52%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#scene{flex:1;position:relative;min-height:0}
+#pilou{position:absolute;left:50%;bottom:4%;width:min(92vw,62vh,560px);transform:translateX(-50%);touch-action:none;overflow:visible}
+#bulle{position:absolute;left:5%;right:5%;top:2%;background:#fff;border-radius:26px;padding:14px 18px;font-size:clamp(18px,4.6vw,26px);line-height:1.3;color:#3b2a1a;box-shadow:0 6px 18px #0002;opacity:0;transform:translateY(-8px) scale(.97);transition:.25s;pointer-events:none;max-height:42%;overflow:auto}
+#bulle.vis{opacity:1;transform:none;pointer-events:auto}
+#bulle:after{content:"";position:absolute;left:50%;bottom:-20px;border:12px solid transparent;border-top:16px solid #fff;transform:translateX(-50%)}
+#moi{position:absolute;right:5%;max-width:75%;bottom:1%;background:#7b61ff;color:#fff;border-radius:22px;padding:10px 16px;font-size:clamp(16px,4vw,22px);opacity:0;transition:.25s}
+#moi.vis{opacity:1}
+.coeur{position:absolute;font-size:34px;pointer-events:none;animation:monte 1.4s ease-out forwards}
+@keyframes monte{from{opacity:1;transform:translate(0,0) scale(.6)}to{opacity:0;transform:translate(var(--dx),-140px) scale(1.3)}}
+footer{display:flex;justify-content:center;align-items:center;gap:clamp(8px,3vw,22px);padding:10px 10px calc(env(safe-area-inset-bottom) + 12px);background:#ffffff55}
+.b{width:clamp(62px,17vw,84px);height:clamp(62px,17vw,84px);border-radius:22px;background:#fff;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:30px;box-shadow:0 3px 8px #0001}
+.b span{font-size:12px;color:#6b5f80;margin-top:2px;font-weight:600}
+.b:active{transform:scale(.94)}
+#micro{width:clamp(80px,22vw,104px);height:clamp(80px,22vw,104px);border-radius:50%;background:#ff6b6b;box-shadow:0 0 0 10px #ff6b6b40}
+#micro.ecoute{background:#ff3b3b;animation:pulse 1s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 18px #ff6b6b30}}
+#saisie{position:fixed;left:0;right:0;bottom:0;padding:10px 10px calc(env(safe-area-inset-bottom) + 10px);background:#fff;display:none;gap:8px;box-shadow:0 -4px 16px #0002;z-index:5}
+#saisie.vis{display:flex}
+#saisie input{flex:1;font-size:20px;padding:12px 14px;border-radius:16px;border:2px solid #d7cff3;-webkit-user-select:text;user-select:text}
+#saisie button{font-size:20px;border:0;border-radius:16px;padding:0 18px;background:#7b61ff;color:#fff;font-weight:700}
+.voile{position:fixed;inset:0;background:#1b2150e8;display:none;align-items:center;justify-content:center;z-index:10;padding:16px}
+.voile.vis{display:flex}
+.carte{background:#fff;border-radius:26px;padding:22px;max-width:520px;width:100%;max-height:92vh;overflow:auto;-webkit-user-select:text;user-select:text}
+.carte h2{margin:0 0 10px;font-size:24px}
+.carte p{font-size:17px;line-height:1.4;margin:8px 0;color:#4a4060}
+.gros{display:block;width:100%;font-size:20px;font-weight:700;border:0;border-radius:18px;padding:16px;margin-top:10px;background:#7b61ff;color:#fff}
+.gros.gris{background:#eee9fb;color:#4a3c80}
+.barre{height:14px;border-radius:8px;background:#eee;overflow:hidden;margin:12px 0 4px}
+.barre i{display:block;height:100%;width:0;background:linear-gradient(90deg,#5fd3a8,#7b61ff);transition:width .3s}
+.fait{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;background:#f5f2ff;margin:6px 0;font-size:16px}
+.fait span{flex:1}
+.fait button{border:0;background:none;font-size:20px}
+.ligne{display:flex;gap:8px;margin:8px 0}
+.ligne input,.ligne select{flex:1;font-size:17px;padding:10px;border-radius:12px;border:2px solid #ddd;-webkit-user-select:text;user-select:text}
+.ligne button{border:0;border-radius:12px;background:#7b61ff;color:#fff;font-size:17px;padding:0 14px}
+.choix{display:block;width:100%;text-align:left;border:2px solid #e5e0f5;background:#fff;border-radius:16px;padding:12px 14px;margin:6px 0;font-size:16px}
+.choix.on{border-color:#7b61ff;background:#f3efff}
+.choix b{font-size:17px}
+small.note{color:#8a7f99;font-size:13px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <button class="pill" id="salut">Pilou</button>
+    <span class="pill" id="etat">…</span>
+    <button class="pill" id="parents" aria-label="Coin des parents">⚙︎</button>
+  </header>
+  <div id="scene">
+    <div id="bulle"></div>
+    <div id="moi"></div>
+    <svg id="pilou" viewBox="-220 -250 440 480" aria-label="Pilou"></svg>
+  </div>
+  <footer>
+    <button class="b" id="bEcrire">⌨️<span>Écrire</span></button>
+    <button class="b" id="bGateau">🍪<span>Gâteau</span></button>
+    <button class="b" id="micro" aria-label="Parler"><svg width="40" height="50" viewBox="0 0 50 60"><rect x="15" y="2" width="20" height="36" rx="10" fill="#fff"/><path d="M6 28 q19 26 38 0 M25 46 v12" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/></svg></button>
+    <button class="b" id="bJouer">🎲<span>Jouer</span></button>
+    <button class="b" id="bDodo">😴<span>Dodo</span></button>
+  </footer>
+</div>
+<div id="saisie"><input id="champ" placeholder="Écris à Pilou…" enterkeyhint="send" autocomplete="off"><button id="envoyer">➤</button></div>
+
+<div class="voile" id="vAccueil"><div class="carte">
+  <h2>👋 Voici Pilou</h2>
+  <p>Pilou est un petit compagnon qui vit dans cet appareil. Caresse-lui la tête, chatouille son ventre, touche ses oreilles ou son nez, et parle-lui.</p>
+  <p id="accTexte"></p>
+  <div class="barre" id="accBarre" style="display:none"><i></i></div>
+  <p id="accProg" class="note"></p>
+  <button class="gros" id="accGo">Réveiller Pilou</button>
+  <button class="gros gris" id="accPlusTard">Plus tard (Pilou simple)</button>
+</div></div>
+
+<div class="voile" id="vCalcul"><div class="carte">
+  <h2>🔒 Coin des parents</h2>
+  <p id="calcQ"></p>
+  <div class="ligne"><input id="calcR" inputmode="numeric"><button id="calcOk">OK</button></div>
+  <button class="gros gris" data-ferme>Annuler</button>
+</div></div>
+
+<div class="voile" id="vParents"><div class="carte">
+  <h2>⚙︎ Coin des parents</h2>
+  <p><b>Prénom de son ami·e</b></p>
+  <div class="ligne"><input id="pPrenom" placeholder="Prénom"><button id="pPrenomOk">OK</button></div>
+  <p><b>📒 Le carnet de Pilou</b><br><small class="note">Ce qu'il a retenu. Il s'en sert pour discuter. Rien d'autre que ce qui est écrit ici.</small></p>
+  <div id="pFaits"></div>
+  <div class="ligne"><input id="pAjout" placeholder="Ajouter : aime les chats…"><button id="pAjoutOk">+</button></div>
+  <p><b>🧠 Cerveau de Pilou</b><br><small class="note" id="pGpu"></small></p>
+  <div id="pModeles"></div>
+  <button class="gros gris" id="pSupprCerveau">Effacer le cerveau téléchargé</button>
+  <p><b>🔊 Voix</b></p>
+  <div class="ligne"><select id="pVoix"></select><button id="pTestVoix">▶︎</button></div>
+  <div class="ligne"><label style="flex:1;font-size:17px"><input type="checkbox" id="pParle"> Pilou parle à voix haute</label></div>
+  <button class="gros gris" id="pOubli">Oublier la conversation en cours</button>
+  <button class="gros" data-ferme>Fermer</button>
+  <p><small class="note">Pilou, version d'essai 1. Les conversations et le carnet restent sur l'appareil. Seules exceptions : le téléchargement du cerveau, et le micro, dont la dictée peut passer par Apple.</small></p>
+</div></div>
+
+<script type="module" src="pilou.js"></script>
+</body>
+</html>
