@@ -300,10 +300,12 @@ function majSalut() { $('#salut').textContent = carnet.prenom ? `${new Date().ge
 
 /* ───────────── Cerveau ───────────── */
 const MODELES = [
-  { id: 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC', f32: 'Qwen2.5-0.5B-Instruct-q4f32_1-MLC', nom: 'Petit', taille: 'environ 300 Mo', note: 'rapide, un peu étourdi' },
-  { id: 'gemma3-1b-it-q4f16_1-MLC', f32: null, nom: 'Moyen', taille: 'environ 700 Mo', note: 'parle mieux français' },
-  { id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', f32: 'Qwen2.5-1.5B-Instruct-q4f32_1-MLC', nom: 'Grand', taille: 'environ 900 Mo', note: 'le plus malin, plus lent et gourmand en mémoire' },
+  { id: 'gemma3-1b-it-q4f16_1-MLC', f32: null, nom: 'Normal', taille: 'environ 600 Mo', note: 'le plus naturel en français, conseillé' },
+  { id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', f32: 'Qwen2.5-1.5B-Instruct-q4f32_1-MLC', nom: 'Grand', taille: 'environ 900 Mo', note: 'plus lent, gourmand en mémoire' },
 ];
+// retiré : le modèle de 0,5 milliard répondait n'importe quoi en français
+const ANCIENS = ['Qwen2.5-0.5B-Instruct-q4f16_1-MLC', 'Qwen2.5-0.5B-Instruct-q4f32_1-MLC'];
+if (L.get('version', 1) < 2) { L.set('histo', []); L.set('version', 2); }
 let erreurCerveau = '', webllm = null, moteur = null, gpu = { ok: false, f16: false, msg: '' }, chargement = false, occupe = false, derniereReponse = '';
 let histo = L.get('histo', []);
 function etat(t) { $('#etat').textContent = t; }
@@ -313,7 +315,8 @@ async function testerGpu() {
     gpu.ok = true; gpu.f16 = a.features.has('shader-f16'); gpu.msg = 'WebGPU disponible' + (gpu.f16 ? ' (rapide)' : ' (sans demi-précision)') + '.';
   } catch (e) { gpu.msg = 'WebGPU indisponible : ' + e.message; }
 }
-function modeleChoisi() { const m = MODELES.find(x => x.id === L.get('modele', MODELES[0].id)) || MODELES[0]; return { ...m, vrai: gpu.f16 || !m.f32 ? m.id : m.f32 }; }
+const parDefaut = () => MODELES[gpu.f16 ? 0 : 1];
+function modeleChoisi() { const m = MODELES.find(x => x.id === L.get('modele', '') && (gpu.f16 || x.f32)) || parDefaut(); return { ...m, vrai: gpu.f16 || !m.f32 ? m.id : m.f32 }; }
 async function lib() { if (!webllm) webllm = await import('./web-llm.js'); return webllm; }
 async function dejaTelecharge() { try { return await (await lib()).hasModelInCache(modeleChoisi().vrai); } catch { return false; } }
 async function chargerCerveau(prog) {
@@ -326,6 +329,7 @@ async function chargerCerveau(prog) {
     moteur = await w.CreateWebWorkerMLCEngine(new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }), m.vrai, {
       initProgressCallback: r => { const pc = Math.round((r.progress || 0) * 100); etat(`🧠 ${pc} %`); prog && prog(r, pc); },
     }, { context_window_size: 2048 });
+    for (const x of ANCIENS) w.deleteModelAllInfoInCache(x).catch(() => {});
     etat('🧠 Pilou est réveillé'); L.set('cerveauOk', true);
     setTimeout(() => etat(''), 4000);
   } catch (e) { console.error(e); moteur = null; etat('🧠 Cerveau non chargé'); erreurCerveau = String(e.message || e); bulle('Mon cerveau n\'a pas pu se charger : ' + (e.message || e), 9000); }
@@ -334,16 +338,11 @@ async function chargerCerveau(prog) {
 function consigne() {
   const d = new Date(), qui = carnet.prenom || 'ton ami ou ton amie';
   const faits = carnet.faits.slice(-25).map(f => '- ' + f.t).join('\n');
-  return `Tu es Pilou, une petite créature magique toute douce, bleu nuit, avec des oreilles en forme de feuilles. Tu vis dans la tablette de la famille.
-Tu es gentil, drôle, malicieux et gourmand (tu adores les gâteaux). Tu parles avec ${qui}, qui a environ 10 ans.
-Règles :
-- Réponds toujours en français, en une ou deux phrases courtes et simples.
-- Sois joyeux et curieux, pose parfois une petite question.
-- Tu n'es pas un humain : si on te le demande, dis que tu es un compagnon virtuel.
-- Si on parle de quelque chose de grave (avoir très peur, se faire mal, être triste longtemps, un danger, un secret d'adulte), dis gentiment d'en parler à papa ou maman.
-- Si tu ne sais pas, dis-le avec humour au lieu d'inventer.
+  return `Tu es Pilou, une petite créature imaginaire toute douce, bleu nuit, avec des oreilles en forme de feuilles. Tu es un compagnon virtuel, pas un humain. Tu es gentil, drôle et gourmand : tu adores les gâteaux.
+Tu parles avec ${qui}, un enfant de 10 ans. Tu le tutoies.
+Réponds en français correct, en une ou deux phrases courtes et simples, sans emoji. Réponds d'abord à ce qu'on te dit. Si tu ne sais pas, dis simplement que tu ne sais pas.
 Nous sommes le ${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}, il est ${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}.
-${faits ? `Ce que tu sais sur ${qui} (sers-t'en naturellement, sans tout répéter) :\n${faits}` : ''}`;
+${faits ? `Ce que tu sais sur ${qui} :\n${faits}` : ''}`;
 }
 async function penser(msg) {
   const sys = consigne(), modele = modeleChoisi().id;
@@ -353,7 +352,7 @@ async function penser(msg) {
   // gemma veut une alternance stricte user/assistant
   messages = messages.filter((m, i, a) => !(i > 0 && m.role === a[i - 1].role && m.role !== 'system'));
   let txt = '';
-  const flux = await moteur.chat.completions.create({ messages, stream: true, max_tokens: 90, temperature: .8, top_p: .9, presence_penalty: .4 });
+  const flux = await moteur.chat.completions.create({ messages, stream: true, max_tokens: 90, temperature: .6, top_p: .9, presence_penalty: .4 });
   for await (const c of flux) { txt += c.choices[0]?.delta?.content || ''; if (txt) bulle(txt, 0); }
   txt = txt.replace(/^\s*Pilou\s*:\s*/i, '').trim();
   const phrases = txt.match(/[^.!?…]+[.!?…]+|[^.!?…]+$/g) || [txt];
@@ -404,6 +403,20 @@ function reponseSimple(msg) {
   return hasard(['Hihi, raconte-moi encore !', 'Ah oui ? Et après ?', 'Waouh ! Je n\'y connais rien, mais c\'est passionnant !', 'Mmh… mes oreilles-feuilles frémissent, continue !']);
 }
 
+// Là où un petit modèle se trompe trop (dire qu'il est humain, les souvenirs, les calculs, les blagues), la réponse est calculée.
+function reponseSure(msg) {
+  const m = msg.toLowerCase().replace(/’/g, "'");
+  if (/(es|est)[- ](tu|ce que tu es) .*(humain|vrai|vivant|robot|une personne)|(tu es|t'es) .*(humain|vrai|vivant|robot|une personne).*\?/.test(m)) return 'Non, je ne suis pas un humain. Je suis Pilou, un compagnon virtuel tout doux !';
+  if (/(tu te souviens|tu te rappelles|tu sais quoi|que sais[- ]tu|qu'est[- ]ce que tu sais).*(moi|j'aime|je)\b/.test(m)) {
+    const f = carnet.faits.slice(-3).map(x => x.t);
+    return f.length ? `Bien sûr${carnet.prenom ? ' ' + carnet.prenom : ''} ! Dans mon carnet, j'ai noté : ${f.join(', ')}.` : 'Pas encore grand-chose ! Dis-moi ce que tu adores, et je le noterai dans mon carnet.';
+  }
+  const c = m.match(/(\d{1,6})\s*(fois|x|×|\*|plus|\+|moins|-)\s*(\d{1,6})/);
+  if (c) { const a = +c[1], b = +c[3], v = /fois|x|×|\*/.test(c[2]) ? a * b : /plus|\+/.test(c[2]) ? a + b : a - b; return `J'ai compté sur mes oreilles : ça fait ${v} !`; }
+  if (/\bblague/.test(m)) { const b = hasard(BLAGUES); return b[0] + ' … ' + b[1]; }
+  if (/je (suis|me sens).*(triste|seule?\b|malheureu)|j'ai (très )?peur/.test(m)) return 'Oh… je te fais un gros câlin. Tu peux me raconter, et en parler aussi à papa ou maman.';
+  return null;
+}
 const GRAVE = /suicid|\bmourir\b|envie de mort|me tuer|(me|m') ?(faire|fais|fait) (du |vraiment )?mal|me (frappe|tape|harc[eè]le|menace)|harc[eè]l|me touche|j'ai mal\b/i;
 async function recevoir(msg) {
   msg = msg.trim(); if (!msg) return;
@@ -413,6 +426,7 @@ async function recevoir(msg) {
   let rep;
   try {
     if (GRAVE.test(msg)) rep = 'Ça, c\'est important. Va tout de suite en parler à papa, à maman ou à un adulte en qui tu as confiance. Moi, je reste à côté de toi.';
+    else if ((rep = reponseSure(msg))) await new Promise(r => setTimeout(r, 400));
     else if (moteur) { bulle('…', 0); rep = await penser(msg); }
     else { await new Promise(r => setTimeout(r, 500)); rep = reponseSimple(msg); }
   } catch (e) { console.error(e); rep = 'Oups, mon cerveau a fait un nœud. Tu peux répéter ?'; }
@@ -476,19 +490,19 @@ $('#calcOk').onclick = () => { if (+$('#calcR').value === calc) { fermer('#vCalc
 function ouvrirParents() {
   $('#pPrenom').value = carnet.prenom; afficherFaits(); $('#pParle').checked = L.get('parle', true); chargerVoix();
   $('#pGpu').textContent = gpu.msg + (moteur ? ' Cerveau chargé.' : '');
-  const actuel = L.get('modele', MODELES[0].id);
+  const actuel = modeleChoisi().id;
   $('#pModeles').innerHTML = MODELES.map(m => `<button class="choix ${m.id === actuel ? 'on' : ''}" data-m="${m.id}" ${!gpu.f16 && !m.f32 ? 'disabled style="opacity:.4"' : ''}><b>${m.nom}</b> · ${m.taille}<br><small class="note">${m.note}</small></button>`).join('');
   ouvrir('#vParents');
 }
 $('#pModeles').addEventListener('click', async e => {
   const b = e.target.closest('[data-m]'); if (!b || b.disabled) return;
-  if (b.dataset.m === L.get('modele', MODELES[0].id) && moteur) return;
+  if (b.dataset.m === modeleChoisi().id && moteur) return;
   L.set('modele', b.dataset.m); ouvrirParents();
   if (moteur) { try { await moteur.unload(); } catch {} moteur = null; }
   fermer('#vParents'); accueil(true);
 });
 $('#pSupprCerveau').onclick = async () => {
-  try { if (moteur) { await moteur.unload(); moteur = null; } const w = await lib(); for (const m of MODELES) { await w.deleteModelAllInfoInCache(m.id).catch(() => {}); if (m.f32) await w.deleteModelAllInfoInCache(m.f32).catch(() => {}); } } catch {}
+  try { if (moteur) { await moteur.unload(); moteur = null; } const w = await lib(); for (const x of ANCIENS) await w.deleteModelAllInfoInCache(x).catch(() => {}); for (const m of MODELES) { await w.deleteModelAllInfoInCache(m.id).catch(() => {}); if (m.f32) await w.deleteModelAllInfoInCache(m.f32).catch(() => {}); } } catch {}
   L.set('cerveauOk', false); $('#pGpu').textContent = 'Cerveau effacé. Pilou est en mode simple.'; etat('Pilou simple');
 };
 $('#pVoix').onchange = e => L.set('voix', e.target.value);

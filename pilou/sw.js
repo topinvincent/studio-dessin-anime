@@ -1,5 +1,5 @@
 // Pilou sans internet : réseau d'abord (mises à jour), copie locale sinon. Le cerveau est gardé par WebLLM dans ses propres caches.
-const C = 'pilou-v1', F = ['./', 'pilou.js', 'worker.js', 'web-llm.js', 'icone.png', 'manifest.webmanifest'];
+const C = 'pilou-v2', F = ['./', 'pilou.js', 'worker.js', 'web-llm.js', 'icone.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(F)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('pilou-') && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
