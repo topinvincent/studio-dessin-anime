@@ -14,14 +14,16 @@
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 html,body{margin:0;height:100%;overflow:hidden;font-family:-apple-system,"SF Pro Rounded","Segoe UI",Roboto,sans-serif;background:#1b2150;color:#2b2140;touch-action:manipulation}
-#app{position:fixed;inset:0;display:flex;flex-direction:column;background:radial-gradient(120% 80% at 50% 30%,#ffe9cf 0%,#ffd6b0 55%,#f4bf93 100%);transition:background 1.2s}
-#app.nuit{background:radial-gradient(120% 80% at 50% 30%,#4a5594 0%,#2b3470 55%,#1b2150 100%)}
-header{display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top) + 10px) 14px 6px;gap:8px}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;background:#edc9a6;transition:background 1s}
+#app.nuit{background:#3a4272}
+header{position:absolute;left:0;right:0;top:0;z-index:3;display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top) + 10px) 14px 6px;gap:8px}
 .pill{background:#ffffffb0;border-radius:30px;padding:9px 16px;font-size:17px;font-weight:700;color:#4b3220;border:0}
-#etat{font-size:13px;font-weight:600;max-width:52%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#salut{min-height:52px;max-width:44%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.outils{display:flex;gap:8px}.outils .pill{min-width:56px;min-height:52px;font-size:24px;padding:4px 10px}
+#etat{flex:0 1 auto;min-width:0;padding:7px 11px;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #scene{flex:1;position:relative;min-height:0}
-#pilou{position:absolute;left:50%;bottom:4%;width:min(92vw,62vh,560px);transform:translateX(-50%);touch-action:none;overflow:visible}
-#bulle{position:absolute;left:5%;right:5%;top:2%;background:#fff;border-radius:26px;padding:14px 18px;font-size:clamp(18px,4.6vw,26px);line-height:1.3;color:#3b2a1a;box-shadow:0 6px 18px #0002;opacity:0;transform:translateY(-8px) scale(.97);transition:.25s;pointer-events:none;max-height:42%;overflow:auto}
+#pilou{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#bulle{position:absolute;left:5%;right:5%;margin:auto;max-width:640px;top:calc(env(safe-area-inset-top) + 72px);background:#fff;border-radius:26px;padding:14px 18px;font-size:clamp(18px,4.6vw,26px);line-height:1.3;color:#3b2a1a;box-shadow:0 6px 18px #0002;opacity:0;transform:translateY(-8px) scale(.97);transition:.25s;pointer-events:none;max-height:38%;overflow:auto}
 #bulle.vis{opacity:1;transform:none;pointer-events:auto}
 #bulle:after{content:"";position:absolute;left:50%;bottom:-20px;border:12px solid transparent;border-top:16px solid #fff;transform:translateX(-50%)}
 #moi{position:absolute;right:5%;max-width:75%;bottom:1%;background:#7b61ff;color:#fff;border-radius:22px;padding:10px 16px;font-size:clamp(16px,4vw,22px);opacity:0;transition:.25s}
@@ -58,19 +60,42 @@ footer{display:flex;justify-content:center;align-items:center;gap:clamp(8px,3vw,
 .choix.on{border-color:#7b61ff;background:#f3efff}
 .choix b{font-size:17px}
 small.note{color:#8a7f99;font-size:13px}
+.vole{position:fixed;font-size:58px;z-index:4;pointer-events:none;transform:translate(-50%,-50%);transition:transform .6s cubic-bezier(.3,-.2,.5,1)}
+#puces{position:absolute;left:0;right:0;bottom:8px;display:none;gap:8px;justify-content:center;flex-wrap:wrap;padding:0 10px;z-index:2}
+#puces.vis{display:flex}#puces button{border:0;border-radius:22px;background:#fff;color:#4a3c80;font-size:18px;font-weight:700;padding:13px 18px;box-shadow:0 3px 8px #0002}
+#atelier{display:none;flex-direction:column;background:#fff;height:min(52%,440px)}
+#app.atelier footer,#app.atelier header{display:none}#app.atelier #atelier{display:flex}
+#onglets{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;padding:10px 12px 6px}
+#onglets button{border:0;border-radius:14px;background:#f0ebfb;color:#4a3c80;font-size:15px;font-weight:700;min-height:46px;padding:0 2px}
+#onglets button.on{background:#6b4df0;color:#fff}
+#zone{flex:1;overflow:auto;padding:4px 12px;-webkit-overflow-scrolling:touch}
+#zone h3{font-size:15px;margin:8px 2px 6px;color:#6b5f80}
+.ronds{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:12px 8px;justify-items:center;padding:4px 2px}
+.rond{width:54px;height:54px;border-radius:50%;border:0;background:radial-gradient(circle at 32% 26%,#fff 0 9%,#fff0 12%),var(--c);box-shadow:0 2px 6px #0003}
+.rond.on{box-shadow:0 0 0 3px #fff,0 0 0 7px #6b4df0}
+.tuiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}
+.tuile,.mot{border:3px solid #e9e3f8;border-radius:16px;background:#fff;color:#2b2140;font-size:14px;font-weight:600;padding:5px 4px 8px;min-height:52px}
+.tuile.on,.mot.on{border-color:#6b4df0;background:#f3efff}
+.vg{display:block;width:100%;aspect-ratio:1;border-radius:11px;background:url(vignettes.jpg) 0 0/500% 400%;margin-bottom:5px}
+.bas{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px;padding:8px 12px calc(env(safe-area-inset-bottom) + 10px)}
+.bas button{border:0;border-radius:16px;min-height:56px;font-size:17px;font-weight:800;background:#f0ebfb;color:#4a3c80}
+#aSurprise{background:#ffce3a;color:#2b2140}#aFini{background:#6b4df0;color:#fff}
+@media (min-aspect-ratio:1/1){#app.atelier{flex-direction:row}#atelier{height:100%;width:min(46%,520px);padding-top:env(safe-area-inset-top)}}
+@media (min-width:700px){#onglets button{font-size:17px;min-height:54px}.rond{width:64px;height:64px}.ronds{grid-template-columns:repeat(auto-fill,minmax(66px,1fr))}.tuile,.mot{font-size:16px}}
 </style>
 </head>
 <body>
 <div id="app">
   <header>
     <button class="pill" id="salut">Pilou</button>
-    <span class="pill" id="etat">…</span>
-    <button class="pill" id="parents" aria-label="Coin des parents">⚙︎</button>
+    <span class="pill" id="etat" style="display:none"></span>
+    <span class="outils"><button class="pill" id="bAtelier" aria-label="Transformer le slime">🎨</button><button class="pill" id="parents" aria-label="Coin des parents">⚙︎</button></span>
   </header>
   <div id="scene">
+    <canvas id="pilou" aria-label="Le slime"></canvas>
     <div id="bulle"></div>
     <div id="moi"></div>
-    <svg id="pilou" viewBox="-220 -250 440 480" aria-label="Pilou"></svg>
+    <div id="puces"></div>
   </div>
   <footer>
     <button class="b" id="bEcrire">⌨️<span>Écrire</span></button>
@@ -79,18 +104,21 @@ small.note{color:#8a7f99;font-size:13px}
     <button class="b" id="bJouer">🎲<span>Jouer</span></button>
     <button class="b" id="bDodo">😴<span>Dodo</span></button>
   </footer>
+  <div id="atelier"><div id="onglets"></div><div id="zone"></div><div class="bas"><button id="aSurprise">Surprise</button><button id="aAnnuler">Annuler</button><button id="aFini">Terminé</button></div></div>
 </div>
-<div id="saisie"><input id="champ" placeholder="Écris à Pilou…" enterkeyhint="send" autocomplete="off"><button id="envoyer">➤</button></div>
+<div id="saisie"><input id="champ" placeholder="Écris ici…" enterkeyhint="send" autocomplete="off"><button id="envoyer">➤</button></div>
 
 <div class="voile" id="vAccueil"><div class="carte">
   <h2>👋 Voici Pilou</h2>
-  <p>Pilou est un petit compagnon qui vit dans cet appareil. Caresse-lui la tête, chatouille son ventre, touche ses oreilles ou son nez, et parle-lui.</p>
+  <p>Pilou est un slime de compagnie. Caresse-le, chatouille-le, étire-le, transforme-le avec 🎨, et parle-lui.</p>
   <p id="accTexte"></p>
   <div class="barre" id="accBarre" style="display:none"><i></i></div>
   <p id="accProg" class="note"></p>
   <button class="gros" id="accGo">Réveiller Pilou</button>
-  <button class="gros gris" id="accPlusTard">Plus tard (Pilou simple)</button>
+  <button class="gros gris" id="accPlusTard">Plus tard (mode simple)</button>
 </div></div>
+
+<div class="voile" id="vProfils"><div class="carte"><h2>Qui est là ?</h2><div id="profils"></div><button class="gros gris" id="nouveauProfil">+ Quelqu'un d'autre</button><button class="gros gris" data-ferme>Fermer</button></div></div>
 
 <div class="voile" id="vCalcul"><div class="carte">
   <h2>🔒 Coin des parents</h2>
@@ -101,8 +129,8 @@ small.note{color:#8a7f99;font-size:13px}
 
 <div class="voile" id="vParents"><div class="carte">
   <h2>⚙︎ Coin des parents</h2>
-  <p><b>Prénom de son ami·e</b></p>
-  <div class="ligne"><input id="pPrenom" placeholder="Prénom"><button id="pPrenomOk">OK</button></div>
+  <p><b id="pQui"></b><br><small class="note">Pour changer de personne, fermez et touchez le prénom en haut à gauche.</small></p>
+  <div class="ligne"><input id="pPrenom" placeholder="Prénom" style="min-width:0"><input id="pAge" inputmode="numeric" placeholder="Âge" style="max-width:76px"><button id="pPrenomOk">OK</button></div>
   <p><b>📒 Le carnet de Pilou</b><br><small class="note">Ce qu'il a retenu. Il s'en sert pour discuter. Rien d'autre que ce qui est écrit ici.</small></p>
   <div id="pFaits"></div>
   <div class="ligne"><input id="pAjout" placeholder="Ajouter : aime les chats…"><button id="pAjoutOk">+</button></div>
@@ -112,9 +140,13 @@ small.note{color:#8a7f99;font-size:13px}
   <p><b>🔊 Voix</b></p>
   <div class="ligne"><select id="pVoix"></select><button id="pTestVoix">▶︎</button></div>
   <div class="ligne"><label style="flex:1;font-size:17px"><input type="checkbox" id="pParle"> Pilou parle à voix haute</label></div>
-  <button class="gros gris" id="pOubli">Oublier la conversation en cours</button>
+  <p><b>💻 Pour le MacBook</b><br><small class="note">Partage le carnet de ce profil, et les conversations si vous les gardez. Prévenez la personne avant d'activer cette option.</small></p>
+  <div class="ligne"><label style="flex:1;font-size:17px"><input type="checkbox" id="pJournal"> Garder les conversations pour l'entraînement</label></div>
+  <button class="gros gris" id="pExport">Exporter</button>
+  <button class="gros gris" id="pOubli">Oublier les conversations</button>
+  <button class="gros gris" id="pSupprProfil">Supprimer ce profil</button>
   <button class="gros" data-ferme>Fermer</button>
-  <p><small class="note">Pilou, version d'essai 2. Les conversations et le carnet restent sur l'appareil. Seules exceptions : le téléchargement du cerveau, et le micro, dont la dictée peut passer par Apple.</small></p>
+  <p><small class="note"><span id="pPerf"></span><br>Pilou, version d'essai 3. Les conversations et le carnet restent sur l'appareil. Seules exceptions : le téléchargement du cerveau, et le micro, dont la dictée peut passer par Apple.</small></p>
 </div></div>
 
 <script type="module" src="pilou.js"></script>
