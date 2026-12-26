@@ -60,7 +60,6 @@ footer{display:flex;justify-content:center;align-items:center;gap:clamp(8px,3vw,
 .choix.on{border-color:#7b61ff;background:#f3efff}
 .choix b{font-size:17px}
 small.note{color:#8a7f99;font-size:13px}
-.vole{position:fixed;font-size:58px;z-index:4;pointer-events:none;transform:translate(-50%,-50%);transition:transform .6s cubic-bezier(.3,-.2,.5,1)}
 #puces{position:absolute;left:0;right:0;bottom:8px;display:none;gap:8px;justify-content:center;flex-wrap:wrap;padding:0 10px;z-index:2}
 #puces.vis{display:flex}#puces button{border:0;border-radius:22px;background:#fff;color:#4a3c80;font-size:18px;font-weight:700;padding:13px 18px;box-shadow:0 3px 8px #0002}
 #atelier{display:none;flex-direction:column;background:#fff;height:min(52%,440px)}
@@ -75,6 +74,7 @@ small.note{color:#8a7f99;font-size:13px}
 .rond.on{box-shadow:0 0 0 3px #fff,0 0 0 7px #6b4df0}
 .tuiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}
 .tuile,.mot{border:3px solid #e9e3f8;border-radius:16px;background:#fff;color:#2b2140;font-size:14px;font-weight:600;padding:5px 4px 8px;min-height:52px}
+.deux{grid-template-columns:1fr 1fr}.bouge{background:#ffce3a;border-color:#ffce3a;font-size:17px}
 .tuile.on,.mot.on{border-color:#6b4df0;background:#f3efff}
 .vg{display:block;width:100%;aspect-ratio:1;border-radius:11px;background:url(vignettes.jpg) 0 0/500% 400%;margin-bottom:5px}
 .bas{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px;padding:8px 12px calc(env(safe-area-inset-bottom) + 10px)}
@@ -99,7 +99,7 @@ small.note{color:#8a7f99;font-size:13px}
   </div>
   <footer>
     <button class="b" id="bEcrire">⌨️<span>Écrire</span></button>
-    <button class="b" id="bGateau">🍪<span>Gâteau</span></button>
+    <button class="b" id="bGateau">🍪<span>Manger</span></button>
     <button class="b" id="micro" aria-label="Parler"><svg width="40" height="50" viewBox="0 0 50 60"><rect x="15" y="2" width="20" height="36" rx="10" fill="#fff"/><path d="M6 28 q19 26 38 0 M25 46 v12" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/></svg></button>
     <button class="b" id="bJouer">🎲<span>Jouer</span></button>
     <button class="b" id="bDodo">😴<span>Dodo</span></button>
@@ -110,7 +110,7 @@ small.note{color:#8a7f99;font-size:13px}
 
 <div class="voile" id="vAccueil"><div class="carte">
   <h2>👋 Voici Pilou</h2>
-  <p>Pilou est un slime de compagnie. Caresse-le, chatouille-le, étire-le, transforme-le avec 🎨, et parle-lui.</p>
+  <p>Pilou est un slime de compagnie. Caresse-le, chatouille-le, étire-le, transforme-le avec 🎨, et parle-lui. Tourne ou secoue l'appareil pour voir ! Si on te demande l'accès aux mouvements, choisis Autoriser.</p>
   <p id="accTexte"></p>
   <div class="barre" id="accBarre" style="display:none"><i></i></div>
   <p id="accProg" class="note"></p>
@@ -140,13 +140,15 @@ small.note{color:#8a7f99;font-size:13px}
   <p><b>🔊 Voix</b></p>
   <div class="ligne"><select id="pVoix"></select><button id="pTestVoix">▶︎</button></div>
   <div class="ligne"><label style="flex:1;font-size:17px"><input type="checkbox" id="pParle"> Pilou parle à voix haute</label></div>
+  <p><b>📱 Mouvements</b><br><small class="note">À décocher si l'appareil bouge beaucoup, par exemple fixé sur un fauteuil. <span id="pMouvEtat"></span></small></p>
+  <div class="ligne"><label style="flex:1;font-size:17px"><input type="checkbox" id="pMouv"> Réagit quand on tourne ou secoue</label></div>
   <p><b>💻 Pour le MacBook</b><br><small class="note">Partage le carnet de ce profil, et les conversations si vous les gardez. Prévenez la personne avant d'activer cette option.</small></p>
   <div class="ligne"><label style="flex:1;font-size:17px"><input type="checkbox" id="pJournal"> Garder les conversations pour l'entraînement</label></div>
   <button class="gros gris" id="pExport">Exporter</button>
   <button class="gros gris" id="pOubli">Oublier les conversations</button>
   <button class="gros gris" id="pSupprProfil">Supprimer ce profil</button>
   <button class="gros" data-ferme>Fermer</button>
-  <p><small class="note"><span id="pPerf"></span><br>Pilou, version d'essai 3. Les conversations et le carnet restent sur l'appareil. Seules exceptions : le téléchargement du cerveau, et le micro, dont la dictée peut passer par Apple.</small></p>
+  <p><small class="note"><span id="pPerf"></span><br>Pilou, version d'essai 4. Les conversations et le carnet restent sur l'appareil. Seules exceptions : le téléchargement du cerveau, et le micro, dont la dictée peut passer par Apple.</small></p>
 </div></div>
 
 <script type="module" src="pilou.js"></script>

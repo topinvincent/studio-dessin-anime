@@ -1,6 +1,7 @@
 // Pilou : compagnon virtuel, tout sur l'appareil.
 // Slime en WebGL (slime.js), 100 expressions (expressions.js), sons en WebAudio, cerveau = petit modèle de langage dans le navigateur (WebLLM, WebGPU).
 import { Slime, COULEURS, MATIERES, DEDANS, FORMES, TETES, YEUX, DEFAUT } from './slime.js';
+import { Repas } from './repas.js';
 import { EXPRESSIONS, FAMILLES, parNom } from './expressions.js';
 const $ = s => document.querySelector(s);
 const hasard = a => a[Math.random() * a.length | 0];
@@ -28,6 +29,9 @@ function setExpr(e, ms = 0) { S.expr = parNom(e) ? e : hasard(FAMILLE[e] || FAMI
 const sauter = (f = 9) => slime.sauter(f * .38);
 const pleinEcran = () => !!document.querySelector('.voile.vis');
 let tPrec = performance.now(), tDessin = 0;
+const repas = new Repas({ slime, S, setExpr, get SON() { return SON; }, fini(plat, gros, pet) {
+  actif(); if (gros) { S.ventreRond = 1; setTimeout(() => S.ventreRond = 0, 8000); }
+  parler(pet ? hasard(['Oups ! Celui-là, il est parti tout seul !', 'Prout ! Euh… c\'était pas moi, c\'était la chaise !', 'Hihi, pardon ! Ça sent le slime !']) : gros ? hasard(['Oh là là, j\'ai le ventre tout rond !', 'Alors là, c\'était un rot de champion ! Je n\'ai plus faim.']) : hasard([...plat.dit, 'Oups ! Pardon !', 'Burp ! Ça veut dire merci en langue slime !']), pet ? 'Mort de rire' : gros ? 'Nauséeux' : 'Se régale'); } });
 function frame(now) {
   requestAnimationFrame(frame);
   // pendant qu'il réfléchit, l'image laisse de la place au cerveau
@@ -43,8 +47,8 @@ function frame(now) {
   S.cligne = Math.max(0, S.cligne - dt); S.frG *= Math.pow(.05, dt); S.frD *= Math.pow(.05, dt); S.pirouette = Math.max(0, S.pirouette - dt * 1.3);
   const u = 1 - S.pirouette, E = { dort: S.dort, regard: S.regard, ferme: S.cligne > 0 ? Math.sin(S.cligne / .2 * Math.PI) : 0, rire: FAMILLE.rire.includes(S.expr), rond: S.ventreRond, nuit: S.nuit, rot: S.pirouette > 0 ? u * u * (3 - 2 * u) * 6.2832 : 0,
     frG: Math.sin(t * 32) * .3 * S.frG, frD: Math.sin(t * 32 + 1) * .3 * S.frD, f };
-  slime.avancer(dt, E); slime.dessiner(E, pas || ms > 200 ? 0 : ms);
-  inactivite(now);
+  repas.avancer(dt, f, E); slime.avancer(dt, E); slime.dessiner(E, pas || ms > 200 ? 0 : ms);
+  repas.dessiner(dt); suivreSecousses(now); inactivite(now);
 }
 
 /* ───────────── Sons ───────────── */
@@ -72,7 +76,21 @@ const SON = {
   rire() { for (let i = 0; i < 6; i++) ton(900 + i * 60 + Math.random() * 80, 650 + i * 40, .09, i * .1); },
   gazouille() { const n = 2 + (Math.random() * 3 | 0); for (let i = 0; i < n; i++) { const f = 700 + Math.random() * 700; ton(f, f * (Math.random() < .5 ? 1.4 : .7), .1, i * .11, 'sine', .14); } },
   eternue() { ton(500, 900, .35, 0, 'sine', .12); ton(600, 1000, .3, .4, 'sine', .12); souffle(.25, 3000, .8, .5, 'highpass'); ton(700, 300, .2, .8, 'square', .05); },
-  croque() { for (let i = 0; i < 3; i++) souffle(.07, 1800 + Math.random() * 800, i * .22, .5); },
+  croque(mou) { if (mou) { souffle(.13, 900, 0, .5); souffle(.1, 500, .08, .4, 'lowpass'); return; } for (let i = 0; i < 7; i++) souffle(.02 + Math.random() * .04, 1500 + Math.random() * 2600, i * .022 + Math.random() * .012, .75); souffle(.12, 700, 0, .5); },
+  mache() { souffle(.09, 750 + Math.random() * 500, 0, .32); souffle(.07, 420, .06, .35, 'lowpass'); },
+  gloups() { ton(330, 130, .13, 0, 'sine', .3); ton(150, 420, .12, .13, 'sine', .26); souffle(.08, 600, .1, .25, 'lowpass'); },
+  miam() { ton(300, 390, .22, 0, 'triangle', .13); ton(390, 280, .4, .22, 'triangle', .13); },
+  gargouille() { for (let i = 0; i < 9; i++) ton(110 + Math.random() * 130, 170 + Math.random() * 190, .08, i * .065 + Math.random() * .03, 'sine', .22); },
+  // rot et pet : des battements irréguliers (gorge ou… l'autre bout) passés dans une cavité qui change de forme
+  battements(dur, f0, f1, irreg, coupures, cav, vol) {
+    const a = audio(), n = Math.ceil(a.sampleRate * dur), buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0); let ph = 0, per = 1, amp = 1, der = 0;
+    for (let i = 0; i < n; i++) { const u = i / n, f = (f0 + (f1 - f0) * u) * per; ph += f / a.sampleRate; if (ph >= 1) { ph -= 1; per = 1 + (Math.random() - .5) * irreg; amp = Math.random() < coupures ? .15 : .7 + Math.random() * .3; } const imp = Math.exp(-ph * 7) * Math.sin(ph * 25) + .25 * (Math.random() * 2 - 1) * Math.exp(-ph * 4); der += (imp * amp - der) * .5; d[i] = der * Math.min(1, u * 25) * Math.min(1, (1 - u) * 6); }
+    const s = a.createBufferSource(), g = a.createGain(), t0 = a.currentTime; s.buffer = buf; g.gain.value = vol; g.connect(a.destination);
+    for (const [f, F, q, v] of cav) { const b = a.createBiquadFilter(), w = a.createGain(); b.type = 'bandpass'; b.Q.value = q; b.frequency.setValueAtTime(f, t0); b.frequency.linearRampToValueAtTime(F, t0 + dur); w.gain.value = v; s.connect(b).connect(w).connect(g); }
+    s.start(t0);
+  },
+  rot(dur) { this.battements(dur, 82, 58, .35, .05, [[420, 640, 3, 1.6], [900, 1250, 5, 1], [2300, 2100, 6, .35]], 1.5); },
+  pet(dur) { const h = Math.random(); this.battements(dur, 95 + h * 70, 70 + h * 130, .5, .16, [[260, 330, 1.5, 1.6], [620, 800, 3, .9]], 1.5); },
   baille() { ton(500, 220, .9, 0, 'sine', .1); },
   splotch() { souffle(.16, 420, 0, .5, 'lowpass'); ton(260, 90, .16, 0, 'sine', .22); },
   etire() { ton(130, 260, .3, 0, 'sine', .12); souffle(.25, 300, 0, .2, 'lowpass'); },
@@ -136,7 +154,7 @@ function zone(x, y) {
   return 'tete';
 }
 let geste = null, cumulCaresse = 0, cumulChatouille = 0, dernierePhrase = 0;
-function remarque(txt, emo) { const n = performance.now(); if (n - dernierePhrase > 6000 && !occupe && !attente && !atelierOuvert) { dernierePhrase = n; parler(txt, emo, 3500); } }
+function remarque(txt, emo) { const n = performance.now(); if (n - dernierePhrase > 6000 && !occupe && !attente && !atelierOuvert && !repas.occupe) { dernierePhrase = n; parler(txt, emo, 3500); } }
 cv.addEventListener('pointerdown', e => {
   audio(); const [x, y] = slime.monde(e.clientX, e.clientY), z = zone(x, y); regarder(x, y);
   if (!slime.dessus(x, y) && !z.startsWith('oreille') && z !== 'bras') return;
@@ -175,6 +193,53 @@ function chatouille() {
 }
 function regarder(x, y) { S.vuDoigt = performance.now(); const l = (v, m) => Math.max(-m, Math.min(m, v)); S.cibleRegard = [l(x * .4, .5), l((y - slime.visY) * .4, .4)]; }
 
+/* ───────────── Mouvements de l'appareil ───────────── */
+// iOS donne l'accélération avec le signe opposé à la norme ; g pointe toujours vers le bas réel, dans le repère de l'écran
+const demandeMvt = typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function';
+const appleTactile = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const angleEcran = () => (((window.orientation ?? screen.orientation?.angle ?? 0) % 360) + 360) % 360;
+const M = { etat: 'attente', g: null, t: 0, angle: angleEcran(), hors: 0, plat: 0, manuel: 0, secoue: 0, sens: 0, dernierSon: 0 };
+function surMouvement(e) {
+  const a = e.accelerationIncludingGravity; if (!a || a.x == null || !L.get('mouv', true)) return; M.etat = 'ok';
+  const s = appleTactile ? 1 : -1, th = M.angle * Math.PI / 180, c = Math.cos(th), n = Math.sin(th), X = a.x * s, Y = a.y * s, x = c * X - n * Y, y = n * X + c * Y, z = a.z * s;
+  const now = performance.now(), dt = Math.min(.1, (now - M.t) / 1000 || .016); M.t = now;
+  if (!M.g) M.g = [x, y, z]; const k = Math.min(1, dt * 5), f = [x - M.g[0], y - M.g[1], z - M.g[2]]; M.g = M.g.map((v, i) => v + f[i] * k);
+  if (pleinEcran() || document.hidden || now < M.gele) return;
+  if (Math.hypot(...f) > 2.5) { slime.secouer(f[0], f[1], f[2], dt); if (Math.hypot(...f) > 9) { const s2 = Math.sign(f[0] || f[1]); if (s2 !== M.sens && now - M.dernierSon > 130 && AC) { M.sens = s2; M.dernierSon = now; SON.splotch(); } } }
+  if (now < M.manuel) return;
+  const [gx, gy] = M.g, l = Math.hypot(gx, gy);
+  if (l > 4.5) { M.plat = 0; const vise = Math.atan2(gx, -gy), ec = Math.abs(Math.atan2(Math.sin(vise - slime.Q), Math.cos(vise - slime.Q))); M.hors = ec > 1.02 ? M.hors + dt : 0; if (M.hors > .18 && slime.energie < .5) { M.hors = 0; slime.viser(vise); } slime.pencher(gx / 9.8, gy / 9.8); }
+  else { M.plat += dt; slime.pencher(gx / 9.8, gy / 9.8); if (M.plat > 2) slime.viser(0); }
+}
+function surRotation() {
+  const n = angleEcran(); let d = n - M.angle; if (!d) return; M.angle = n; if (d > 180) d -= 360; if (d < -180) d += 360; const r = d * Math.PI / 180; if (!L.get('mouv', true)) return;
+  if (M.g) { const c = Math.cos(r), s = Math.sin(r), [x, y, z] = M.g; M.g = [c * x - s * y, s * x + c * y, z]; }
+  slime.tourner(r); M.gele = performance.now() + 350; if (M.etat !== 'ok') setTimeout(() => slime.viser(0), 200);
+}
+window.addEventListener('orientationchange', surRotation); screen.orientation?.addEventListener?.('change', surRotation); window.addEventListener('resize', surRotation);
+// iOS n'accorde le capteur qu'après un toucher
+let mvtDemande = false;
+function activerMouvement() {
+  if (mvtDemande || !L.get('mouv', true) || typeof DeviceMotionEvent === 'undefined') return; mvtDemande = true;
+  if (!demandeMvt) return;
+  DeviceMotionEvent.requestPermission().then(r => { M.etat = r === 'granted' ? 'ok' : 'refuse'; }).catch(() => { mvtDemande = false; });
+}
+window.addEventListener('devicemotion', surMouvement); document.addEventListener('click', activerMouvement, true);
+slime.evenement = (quoi, v) => {
+  const calme = !S.parle && !occupe;
+  if (quoi === 'colle') { AC && SON.etire(); if (S.dort) reveilSiBesoin(); setExpr(hasard(['Paniqué', 'Anxieux', 'Très surpris']), 60000); actif(); }
+  if (quoi === 'lache') { AC && SON.claque(); setExpr(hasard(['Terrifié', 'Stupéfait', 'Effrayé']), 60000); }
+  if (quoi === 'plouf' && v > 2.2) { AC && SON.splotch(); setExpr(hasard(['Foufou', 'Grimace', 'Choqué']), 1100); if (navigator.vibrate) navigator.vibrate(30); setTimeout(() => { if (slime.phase || M.secoue) return; setExpr(hasard(['Soulagé', 'Mort de rire', 'Grognon']), 2500); if (calme) remarque(hasard(['Splotch ! Me voilà de nouveau à l\'endroit !', 'Ouf ! J\'étais collé !', 'Wouaaah, quelle glissade !', 'Hé ! Préviens avant de tourner !']), 'rire'); }, 1100); }
+};
+// réaction aux secousses, puis tête qui tourne
+function suivreSecousses(now) {
+  const e = slime.energie;
+  if (e > .3) { if (!M.secoue) { M.secoue = e; if (S.dort) reveilSiBesoin(); actif(); } const fort = e > .8; M.secoue = Math.max(M.secoue, e); const v = fort ? ['Terrifié', 'Paniqué', 'Foufou'] : ['Très surpris', 'Anxieux', 'Grimace']; if (!v.includes(S.expr)) setExpr(hasard(v)); S.retour = now + 600; }
+  else if (M.secoue && e < .08) { const fort = M.secoue > .85; M.secoue = 0; if (slime.phase) return; setExpr(fort ? 'Nauséeux' : 'Perdu', 3500); if (!S.parle && !occupe) remarque(fort ? hasard(['Ouh là… j\'ai le slime tout retourné.', 'Stop ! Je vois trente-six étoiles !']) : hasard(['Ouh, ça tourne !', 'Hihi, encore un tour de manège !', 'Je suis tout mélangé !']), fort ? 'Nauséeux' : 'Foufou'); }
+}
+function simulerSecousse() { audio(); const t0 = performance.now(), id = setInterval(() => { const t = performance.now() - t0; if (t > 1300) return clearInterval(id); const s = Math.sin(t / 45) * 26; slime.secouer(s, s * .4, 0, .03); if (Math.random() < .25) SON.splotch(); }, 30); }
+function simulerChute() { audio(); if (slime.phase) return; M.manuel = performance.now() + 4200; slime.viser(slime.Q + Math.PI); setTimeout(() => slime.viser(slime.Q + Math.PI), 2700); }
+
 /* ───────────── Sommeil et inactivité ───────────── */
 function actif() { S.actif = performance.now(); }
 function endormir(nuit = true) { S.dort = true; setExpr('Bâille'); setTimeout(() => S.dort && setExpr('Endormi'), 900); SON.baille(); if (nuit) { S.nuit = true; $('#app').classList.add('nuit'); } bulle('Bonne nuit… zzz', 2500); }
@@ -185,12 +250,13 @@ function reveilSiBesoin() {
 }
 let derniereIdee = 0;
 function inactivite(now) {
-  if (S.dort || S.parle || occupe || attente || atelierOuvert || pleinEcran() || geste) return;
+  if (S.dort || S.parle || occupe || attente || atelierOuvert || pleinEcran() || geste || slime.phase || M.secoue || repas.occupe) return;
   const calme = now - S.actif;
   if (calme > 180000) { endormir(false); return; }
   if (calme > 25000 && now - derniereIdee > 20000) { derniereIdee = now;
     const r = Math.random();
     if (r < .25 && poserQuestion()) return;
+    if (r < .3 && Math.cos(slime.Q) < .5) { setExpr('Perplexe', 2500); return; }
     if (r < .4) { SON.baille(); setExpr('Bâille', 1300); }
     else if (r < .6) { setExpr('Attentif', 3500); parler(hasard(['Psst… tu es là ?', 'On joue ?', 'J\'ai un peu faim…', 'Tu veux une blague ?']), 'curieux', 3500); }
     else if (r < .75) { sauter(9); SON.boing(); setExpr('Joyeux', 1500); }
@@ -291,9 +357,11 @@ const ANCIENS = ['Qwen2.5-0.5B-Instruct-q4f16_1-MLC', 'Qwen2.5-0.5B-Instruct-q4f
 if (L.get('version', 1) < 2) { L.set('version', 2); }
 let erreurCerveau = '', webllm = null, moteur = null, gpu = { ok: false, f16: false, msg: '' }, chargement = false, occupe = false, derniereReponse = '';
 let histo = P.get('histo', []), dureeReponse = 0;
+let etape = '';
+const explication = () => /quota|storage|space/i.test(erreurCerveau) ? 'Il manque de la place sur l\'appareil.' : /memory|lost|destroyed|buffer/i.test(erreurCerveau) ? 'La mémoire est trop juste pour ce cerveau.' : /network|fetch|load failed|connection/i.test(erreurCerveau) ? 'La connexion a été coupée.' : 'Le chargement a échoué.';
 function etat(t) { $('#etat').textContent = t; $('#etat').style.display = t ? '' : 'none'; }
 async function testerGpu() {
-  if (!navigator.gpu) { gpu.msg = 'Ce navigateur ne permet pas encore le cerveau embarqué (WebGPU absent). Sur iPhone et iPad, il faut iOS 26 ou plus récent.'; return; }
+  if (!navigator.gpu) { const v = (navigator.userAgent.match(/Version\/([\d.]+)/) || [])[1]; gpu.msg = 'Le cerveau ne peut pas fonctionner ici : il manque WebGPU.' + (appleTactile ? ` Il faut la version 26 du système, ou plus récente${v ? ` (Safari ${v} sur cet appareil)` : ''}. À vérifier dans Réglages > Général > Mise à jour logicielle.` : ''); return; }
   try { const a = await navigator.gpu.requestAdapter(); if (!a) { gpu.msg = 'Pas de puce graphique disponible (WebGPU).'; return; }
     gpu.ok = true; gpu.f16 = a.features.has('shader-f16'); gpu.msg = 'WebGPU disponible' + (gpu.f16 ? ' (rapide)' : ' (sans demi-précision)') + '.';
   } catch (e) { gpu.msg = 'WebGPU indisponible : ' + e.message; }
@@ -307,15 +375,22 @@ async function chargerCerveau(prog) {
   const m = modeleChoisi(); if (!gpu.f16 && !m.f32) { chargement = false; etat('Ce cerveau demande une puce plus récente'); return; }
   etat('🧠 Pilou se réveille…'); L.set('chargementEnCours', true);
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
-  try {
-    const w = await lib();
-    moteur = await w.CreateWebWorkerMLCEngine(new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }), m.vrai, {
-      initProgressCallback: r => { const pc = Math.round((r.progress || 0) * 100); etat(`🧠 ${pc} %`); prog && prog(r, pc); },
-    }, { context_window_size: 2048 });
-    for (const x of ANCIENS) w.deleteModelAllInfoInCache(x).catch(() => {});
-    etat('🧠 Pilou est réveillé'); L.set('cerveauOk', true);
-    setTimeout(() => etat(''), 4000);
-  } catch (e) { console.error(e); moteur = null; etat('🧠 Cerveau non chargé'); erreurCerveau = String(e.message || e); bulle('Mon cerveau n\'a pas pu se charger : ' + (e.message || e), 9000); }
+  let ouvrier = null; etape = 'préparation';
+  for (let essai = 1; !moteur; essai++) {
+    try {
+      const w = await lib(); ouvrier = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+      moteur = await w.CreateWebWorkerMLCEngine(ouvrier, m.vrai, {
+        initProgressCallback: r => { const pc = Math.round((r.progress || 0) * 100); etape = /fetch/i.test(r.text) ? `téléchargement, ${pc} %` : /load/i.test(r.text) ? `mise en mémoire, ${pc} %` : 'préparation'; L.set('etapeCerveau', etape); etat(`🧠 ${pc} %`); prog && prog(r, pc); },
+      }, { context_window_size: 2048 });
+      for (const x of ANCIENS) w.deleteModelAllInfoInCache(x).catch(() => {});
+      etat('🧠 Pilou est réveillé'); L.set('cerveauOk', true); setTimeout(() => etat(''), 4000);
+    } catch (e) {
+      console.error(e); moteur = null; ouvrier?.terminate(); erreurCerveau = String(e?.message || e);
+      // coupure de réseau : les morceaux déjà reçus sont gardés, on reprend
+      if (essai < 4 && /network|fetch|load failed|connection|timed? ?out/i.test(erreurCerveau) && !/quota|memory/i.test(erreurCerveau)) { prog && prog({ text: `Connexion coupée, reprise (${essai} sur 3)…`, progress: 0 }, 0); await new Promise(r => setTimeout(r, 1500 * essai)); continue; }
+      etat('🧠 Cerveau non chargé'); if (!pleinEcran()) bulle('Mon cerveau n\'a pas pu se charger. L\'explication est dans ⚙︎.', 9000); break;
+    }
+  }
   L.set('chargementEnCours', false); chargement = false;
 }
 function consigne() {
@@ -410,6 +485,7 @@ function reponseSure(msg) {
 }
 const GRAVE = /suicid|\bmourir\b|envie de mort|me tuer|(me|m') ?(faire|fais|fait) (du |vraiment )?mal|me (frappe|tape|harc[eè]le|menace)|harc[eè]l|me touche|j'ai mal\b/i;
 async function recevoir(msg) {
+  repas.annuler();
   msg = msg.trim(); if (!msg || occupe) return;
   audio(); reveilSiBesoin(); actif(); moi(msg); const grave = GRAVE.test(msg);
   if (attente && !grave) {
@@ -437,18 +513,16 @@ const envoyer = () => { const v = $('#champ').value; $('#champ').value = ''; $('
 $('#envoyer').onclick = envoyer; $('#champ').addEventListener('keydown', e => { if (e.key === 'Enter') envoyer(); });
 $('#champ').addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== $('#champ')) $('#saisie').classList.remove('vis'); }, 200));
 
-let repas = [];
+let repasPris = [];
 $('#bGateau').onclick = () => {
-  audio(); reveilSiBesoin(); actif(); if (occupe) return;
-  const now = Date.now(); repas = repas.filter(t => now - t < 120000); repas.push(now);
-  const g = document.createElement('div'), b = $('#bGateau').getBoundingClientRect(), [bx, by] = slime.ecran(0, slime.visY - .38); g.className = 'vole'; g.textContent = '🍪'; g.style.left = b.left + b.width / 2 + 'px'; g.style.top = b.top + 'px'; document.body.appendChild(g);
-  setExpr('Affamé'); requestAnimationFrame(() => requestAnimationFrame(() => { g.style.transform = `translate(calc(${bx - b.left - b.width / 2}px - 50%),calc(${by - b.top}px - 50%)) scale(.55)`; }));
-  setTimeout(() => { g.remove(); SON.croque(); slime.onde = 1; setExpr(hasard(FAMILLE.miam), 1700);
-    setTimeout(() => { if (repas.length > 4) { S.ventreRond = 1; setTimeout(() => S.ventreRond = 0, 8000); parler(hasard(['Oh là là, j\'ai le ventre tout rond !', 'Burp ! Oups. Plus de gâteau pour moi !']), 'Nauséeux'); }
-      else { sauter(8); parler(hasard(['Miam ! Merci !', 'Délicieux ! C\'était aux pépites de chocolat ?', 'Crounch ! Le meilleur gâteau du monde !']), 'Se régale'); } }, 1600); }, 650);
+  audio(); const dormait = S.dort; reveilSiBesoin(); actif(); if (occupe || slime.phase) return;
+  const now = Date.now(), b = $('#bGateau').getBoundingClientRect(); repasPris = repasPris.filter(t => now - t < 150000);
+  const servir = () => { if (repas.servir([b.left + b.width / 2, b.top], repasPris.length >= 4)) repasPris.push(now); };
+  if (dormait) setTimeout(servir, 3800); else servir();
 };
 let devinetteEnCours = null;
 $('#bJouer').onclick = () => {
+  repas.annuler();
   audio(); reveilSiBesoin(); actif(); if (occupe) return;
   if (devinetteEnCours) { const r = devinetteEnCours; devinetteEnCours = null; parler(r, 'rire'); SON.rire(); return; }
   const r = Math.random();
@@ -483,8 +557,8 @@ $('#parents').onclick = () => { const a = 6 + (Math.random() * 4 | 0), b = 6 + (
 $('#calcOk').onclick = () => { if (+$('#calcR').value === calc) { fermer('#vCalcul'); ouvrirParents(); } else $('#calcR').value = ''; };
 function ouvrirParents() {
   $('#pPrenom').value = carnet.prenom; $('#pAge').value = carnet.age || ''; $('#pJournal').checked = L.get('journal', false); $('#pQui').textContent = carnet.prenom ? `Profil de ${carnet.prenom}` : 'Profil sans prénom';
-  $('#pPerf').textContent = `Image : ${slime.moy ? Math.round(1000 / slime.moy) : '?'} par seconde, finesse ${Math.round(slime.echelle * 100)} %.` + (dureeReponse ? ` Dernière réponse du cerveau : ${dureeReponse.toFixed(1)} s.` : ''); afficherFaits(); $('#pParle').checked = L.get('parle', true); chargerVoix();
-  $('#pGpu').textContent = gpu.msg + (moteur ? ' Cerveau chargé.' : '');
+  $('#pPerf').textContent = `Image : ${slime.moy ? Math.round(1000 / slime.moy) : '?'} par seconde, finesse ${Math.round(slime.echelle * 100)} %.` + (dureeReponse ? ` Dernière réponse du cerveau : ${dureeReponse.toFixed(1)} s.` : ''); afficherFaits(); $('#pParle').checked = L.get('parle', true); $('#pMouv').checked = L.get('mouv', true); $('#pMouvEtat').textContent = { ok: 'Capteur actif.', refuse: 'Capteur refusé. Fermez l\'onglet Safari, rouvrez la page et choisissez Autoriser.', attente: 'Capteur pas encore détecté.' }[M.etat]; chargerVoix();
+  $('#pGpu').textContent = gpu.msg + (erreurCerveau && !moteur ? ` ${explication()} Pendant : ${etape}. Détail : ${erreurCerveau.slice(0, 220)}.` : '') + (moteur ? ' Cerveau chargé.' : '');
   const actuel = modeleChoisi().id;
   $('#pModeles').innerHTML = MODELES.map(m => `<button class="choix ${m.id === actuel ? 'on' : ''}" data-m="${m.id}" ${!gpu.f16 && !m.f32 ? 'disabled style="opacity:.4"' : ''}><b>${m.nom}</b> · ${m.taille}<br><small class="note">${m.note}</small></button>`).join('');
   ouvrir('#vParents');
@@ -502,6 +576,7 @@ $('#pSupprCerveau').onclick = async () => {
 };
 $('#pVoix').onchange = e => L.set('voix', e.target.value);
 $('#pParle').onchange = e => L.set('parle', e.target.checked);
+$('#pMouv').onchange = e => { L.set('mouv', e.target.checked); if (e.target.checked) activerMouvement(); else { slime.incl = 0; slime.viser(0); } };
 $('#pTestVoix').onclick = () => { audio(); L.set('voix', $('#pVoix').value); const p = L.get('parle', true); L.set('parle', true); dire(`Coucou ! C'est moi, ${nom()} !`, 'joie'); L.set('parle', p); };
 $('#pOubli').onclick = () => { histo = []; P.set('histo', []); P.set('journal', []); $('#pOubli').textContent = 'Conversations oubliées ✓'; setTimeout(() => $('#pOubli').textContent = 'Oublier les conversations', 2000); };
 
@@ -530,7 +605,7 @@ function peindreAtelier() {
   const rond = (c, on, k, i) => `<button class="rond ${on ? 'on' : ''}" data-k="${k}" data-i="${i}" aria-label="${c[0]}" style="--c:${c[1]}"></button>`, z = $('#zone');
   if (onglet === 'Couleurs') z.innerHTML = `<h3>Couleur principale</h3><div class="ronds">${COULEURS.map((c, i) => rond(c, look.c1 === i, 'c1', i)).join('')}</div><h3>Deuxième couleur</h3><div class="ronds">${COULEURS.map((c, i) => rond(c, look.c2 === i, 'c2', i)).join('')}</div>`;
   else if (onglet === 'Yeux') z.innerHTML = `<div class="ronds">${YEUX.map((c, i) => rond(c, look.yeux === i, 'yeux', i)).join('')}</div><h3>Taille</h3><div class="tuiles">${[['Petits', .85], ['Moyens', 1], ['Grands', 1.13]].map(([n, v]) => `<button class="mot ${look.taille === v ? 'on' : ''}" data-k="taille" data-i="${v}">${n}</button>`).join('')}</div>`;
-  else if (onglet === 'Humeurs') z.innerHTML = `<div class="tuiles">${FAMILLES.map((f, i) => `<button class="mot ${i === famille ? 'on' : ''}" data-f="${i}">${f}</button>`).join('')}</div><h3>${FAMILLES[famille]}</h3><div class="tuiles">${EXPRESSIONS.filter(e => e.famille === FAMILLES[famille]).map(e => `<button class="mot" data-e="${EXPRESSIONS.indexOf(e)}">${e.nom}</button>`).join('')}</div>`;
+  else if (onglet === 'Humeurs') z.innerHTML = `<div class="tuiles deux"><button class="mot bouge" data-m="s">Secouer</button><button class="mot bouge" data-m="r">Renverser</button></div><h3>Émotions</h3><div class="tuiles">${FAMILLES.map((f, i) => `<button class="mot ${i === famille ? 'on' : ''}" data-f="${i}">${f}</button>`).join('')}</div><h3>${FAMILLES[famille]}</h3><div class="tuiles">${EXPRESSIONS.filter(e => e.famille === FAMILLES[famille]).map(e => `<button class="mot" data-e="${EXPRESSIONS.indexOf(e)}">${e.nom}</button>`).join('')}</div>`;
   else if (onglet === 'Nom') z.innerHTML = '<h3>Comment s\'appelle ton slime ?</h3><div class="ligne"><input id="aNom" maxlength="15" autocomplete="off"><button id="aNomOk">OK</button></div>';
   else { const [k, noms, d] = CHOIX[onglet]; z.innerHTML = `<div class="tuiles">${noms.map((n, i) => `<button class="tuile ${look[k] === i ? 'on' : ''}" data-k="${k}" data-i="${i}">${vignette(d + i)}${n}</button>`).join('')}</div>`; }
   if (onglet === 'Nom') { $('#aNom').value = nom(); $('#aNomOk').onclick = () => { look.nom = $('#aNom').value.replace(/[^\p{L}\p{N} '-]/gu, '').trim() || 'Pilou'; P.set('look', look); $('#aNom').blur(); parler(`Je m'appelle ${nom()} ! J'adore !`, 'joie'); }; }
@@ -538,6 +613,7 @@ function peindreAtelier() {
 $('#onglets').onclick = e => { if (e.target.tagName !== 'BUTTON') return; onglet = e.target.textContent; peindreAtelier(); $('#zone').scrollTop = 0; };
 $('#zone').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.m) { d.m === 's' ? simulerSecousse() : simulerChute(); return; }
   if (d.f) { famille = +d.f; peindreAtelier(); return; }
   if (d.e) { S.dort = false; setExpr(EXPRESSIONS[+d.e].nom, 8000); slime.onde = .6; return; }
   if (d.k) { look[d.k] = +d.i; P.set('look', look); SON.splotch(); slime.sy.v -= 2; slime.onde = 1; if (d.k !== 'taille' && d.k !== 'yeux') setExpr(hasard(['Joyeux', 'Épaté', 'Enchanté', 'Fier']), 1500); const y = $('#zone').scrollTop; peindreAtelier(); $('#zone').scrollTop = y; }
@@ -560,13 +636,13 @@ async function accueil(forcer) {
   }
   const plante = L.get('chargementEnCours', false); L.set('chargementEnCours', false);
   if (!forcer && !plante && await dejaTelecharge()) { chargerCerveau(); setTimeout(accueillir, 600); return; }
-  $('#accTexte').innerHTML = `Pour discuter vraiment, Pilou doit télécharger son petit cerveau (<b>${m.nom}</b>, ${m.taille}). <b>Une seule fois</b>, de préférence en Wi-Fi. Ensuite il marche sans internet, et les conversations restent sur l'appareil.${plante ? '<br><b>La dernière fois, le chargement a été interrompu.</b> Si cela recommence, la mémoire est sans doute trop juste pour ce cerveau.' : ''}`;
+  $('#accTexte').innerHTML = `Pour discuter vraiment, Pilou doit télécharger son petit cerveau (<b>${m.nom}</b>, ${m.taille}). <b>Une seule fois</b>, de préférence en Wi-Fi. Ensuite il marche sans internet, et les conversations restent sur l'appareil.${plante ? `<br><b>La dernière fois, la page s'est arrêtée pendant : ${L.get('etapeCerveau', 'le chargement')}.</b> ${/mémoire/.test(L.get('etapeCerveau', '')) ? 'La mémoire est sans doute trop juste pour ce cerveau.' : ''}` : ''}`;
   $('#accGo').style.display = ''; $('#accPlusTard').textContent = 'Plus tard (mode simple)'; ouvrir('#vAccueil');
 }
 $('#accGo').onclick = async () => {
   audio(); $('#accGo').disabled = true; $('#accBarre').style.display = '';
-  await chargerCerveau((r, pc) => { $('#accBarre i').style.width = pc + '%'; $('#accProg').textContent = (r.text || '').replace(/Fetching param cache/i, 'Téléchargement').slice(0, 120); });
-  $('#accGo').disabled = false; $('#accBarre').style.display = 'none'; $('#accProg').textContent = moteur ? '' : 'Échec du chargement : ' + erreurCerveau.slice(0, 200);
+  await chargerCerveau((r, pc) => { $('#accBarre i').style.width = pc + '%'; $('#accProg').textContent = (r.text || '').replace(/Fetching param cache/i, 'Téléchargement').replace(/Loading model from cache/i, 'Mise en mémoire').slice(0, 120); });
+  $('#accGo').disabled = false; $('#accBarre').style.display = 'none'; $('#accProg').textContent = moteur ? '' : `${explication()} Pendant : ${etape}. Détail : ${erreurCerveau.slice(0, 200)}`;
   if (moteur) { fermer('#vAccueil'); sauter(10); SON.boing(); accueillir(); }
 };
 $('#accPlusTard').onclick = () => { audio(); fermer('#vAccueil'); etat(moteur ? '' : 'Mode simple'); accueillir(); };
@@ -579,4 +655,4 @@ $('#accPlusTard').onclick = () => { audio(); fermer('#vAccueil'); etat(moteur ? 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 // pour les tests
-window.__pilou = { S, slime, setExpr, recevoir, emotionDe, EXPRESSIONS, REGLES, FAMILLE, carnet: () => carnet, look: () => look, profils: () => profils, attente: () => attente, endormir };
+window.__pilou = { S, M, repas, SON, slime, setExpr, recevoir, emotionDe, EXPRESSIONS, REGLES, FAMILLE, carnet: () => carnet, look: () => look, profils: () => profils, attente: () => attente, endormir };

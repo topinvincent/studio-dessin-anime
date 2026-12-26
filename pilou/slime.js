@@ -21,7 +21,7 @@ uniform vec2 R; uniform float T,nuit;
 uniform vec3 c1,c2,iris,encre; uniform int mat,ded,forme,tete;
 uniform float sy,saut,rot,visY,tailleO; uniform vec2 pench,oreilles; uniform float bras;
 uniform vec4 creux; uniform vec4 tire; uniform vec3 ancre; uniform float onde;
-uniform vec4 paupG,paupD,sourcil,bouche,boucheB,teinte; uniform vec3 motif; uniform vec2 regard,gouttes; uniform float moue,pupille,zO,zB,joue,gonfle;
+uniform vec4 paupG,paupD,sourcil,bouche,boucheB,teinte; uniform vec3 motif; uniform vec2 regard,gouttes; uniform vec4 pose,filA; uniform vec2 filB; uniform float eclat_,cote; uniform vec4 bol; uniform vec3 bolC; uniform float moue,pupille,zO,zB,joue,gonfle;
 mat2 ro(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
 float smax(float a,float b,float k){return -smin(-a,-b,k);}
@@ -33,7 +33,8 @@ float noise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
 float ell(vec3 p,vec3 r){float k0=length(p/r),k1=length(p/(r*r));return k0*(k0-1.)/k1;}
 float cap(vec3 p,vec3 a,vec3 b,float r1,float r2){vec3 pa=p-a,ba=b-a;float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);return length(pa-ba*h)-mix(r1,r2,h);}
 // repère du slime au repos (sans écrasement, penché ni rotation)
-vec3 local(vec3 p){p.y-=saut;float e=inversesqrt(sy);p.y/=sy;p.xz/=e;p.xz-=pench*p.y*p.y*.35;p.xz=ro(rot)*p.xz;return p;}
+// pose : position de la base (xy) et angle ; ro(a) tourne de -a
+vec3 local(vec3 p){p.xy=ro(pose.z)*(p.xy-pose.xy);p.y-=saut;float e=inversesqrt(sy);p.y/=sy;p.xz/=e;p.xz-=pench*p.y*p.y*.35;p.xz=ro(rot)*p.xz;return p;}
 float corps(vec3 q){
  float d;
  if(forme==0) d=smin(ell(q-vec3(0,.84,0),vec3(1.02,.9,.95)),ell(q-vec3(0,.06,0),vec3(1.28,.2,1.15)),.42);
@@ -79,7 +80,7 @@ float slime(vec3 p){
   d=smin(d,min(hau,bas),.035);
   vec3 b=e-vec3(0.,r+.12+so.y,.07);b.xy=ro(so.x)*b.xy;b.y+=b.x*b.x*1.6;d=smin(d,length(vec3(max(abs(b.x)-.115,0.),b.y,b.z))-.044*(1.-2.*abs(b.x)),.05);
   // joues gonflées
-  if(gonfle>.02){vec3 j=e-vec3(.2,-.36,-.02);d=smin(d,length(j)-.1-.12*gonfle,.16);}
+  if(gonfle>.02){vec3 j=e-vec3(.2,-.36,-.02);d=smin(d,length(j)-.1-.12*gonfle*(1.+cote*sign(q.x)),.16);}
   // bouche creusée, bord ourlé
   float m=levres(posB(q)),pr=q.z-zB;
   d-=(.026+.07*moue)*exp(-pow((m-.03)/(.042+.03*moue),2.))*smoothstep(-.3,-.05,pr);
@@ -99,6 +100,15 @@ float slime(vec3 p){
  vec3 c=p-creux.xyz;float r2=dot(c,c);d+=creux.w*(exp(-r2*9.)-.35*exp(-r2*2.2));
  if(tire.w>.01){vec3 pa=p-ancre,ba=tire.xyz-ancre;float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-4),0.,1.);float L=length(ba);
   float g=mix(.34,.2,h)-min(L*.09,.13)*sin(h*3.14);d=smin(d,length(pa-ba*h)-g*tire.w,.3*tire.w+.01);}
+ // fils collés à l'ancienne paroi (filA : ancre et tangente, filB.x : épaisseur)
+ if(filB.x>.01){vec2 dx=vec2(cos(pose.z),sin(pose.z));vec3 fin=vec3(pose.xy+vec2(-dx.y,dx.x)*.14,0.);
+  for(int i=0;i<3;i++){float u=float(i)-1.;vec3 A=vec3(filA.xy+filA.zw*u*.72,.12*u);vec3 B=fin+vec3(dx*u*.62,0.);vec3 pa=p-A,ba=B-A;float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-4),0.,1.);
+   float cu=1.-smoothstep(.0,.55,filB.x);h=h<.5?min(h,.5*(1.-cu)):max(h,1.-.5*(1.-cu));
+   float g=(.075+.24*pow(abs(h-.45)*1.9,2.2))*min(filB.x*3.,1.)*(i==1?1.:.75);d=smin(d,length(pa-ba*h-vec3(0.,-.05*sin(h*3.14),0.))-g,.14);}}
+ // bouchée qui descend
+ if(bol.w>.01)d=smin(d,length((q-bol.xyz)*vec3(.8,1.,1.))-bol.w*1.75,.3);
+ // gouttes projetées par les secousses
+ if(eclat_>.03){for(int i=0;i<4;i++){float u=float(i),a=u*1.65+T*2.6;float R1=.86+.62*eclat_+.08*sin(T*9.+u*2.);vec3 c=q-vec3(cos(a)*R1,.85+.55*sin(T*4.+u*1.9),-.15-abs(sin(a))*R1*.5);d=smin(d,length(c)-(.09+.03*sin(u*4.))*min(eclat_*1.6,1.),.16);}}
  d+=onde*sin(q.y*9.-T*17.)*.022;
  d+=.007*sin(q.x*6.+T*1.1)*sin(q.y*5.-T*.9)*sin(q.z*6.+T*.7);
  return d;
@@ -117,10 +127,10 @@ vec3 env(vec3 r){
 vec3 fond(vec2 uv,vec3 ro_,vec3 rd){
  vec3 j=mix(vec3(1.,.72,.5),vec3(1.,.87,.74),smoothstep(-1.4,1.6,uv.y));vec3 n=mix(vec3(.035,.045,.14),vec3(.1,.13,.34),smoothstep(-1.4,1.6,uv.y));
  vec3 c=mix(j,n,nuit)*(1.-.12*dot(uv,uv)*.25);
- if(rd.y<-.001){vec3 g=ro_+rd*(-ro_.y/rd.y);vec2 z=g.xz-vec2(.12,-.1);float l=length(z*vec2(.72,.86)/(1.+saut*.3));
-  float so=smoothstep(1.5,.35,l)*(1.-min(saut,.8)*.7);
+ if(rd.y<-.001){vec3 g=ro_+rd*(-ro_.y/rd.y);float ha=max(0.,pose.y)+saut;vec2 z=g.xz-vec2(.12+pose.x,-.1);float l=length(z*vec2(.72,.86)/(1.+ha*.3));
+  float so=smoothstep(1.5,.35,l)*(1.-min(ha,1.)*.8)*smoothstep(.0,.8,cos(pose.z)+min(ha,.4));
   c*=mix(vec3(1.),mix(vec3(.45,.33,.36),c1*.7+.18,.45),so*.75);
-  c+=c1*(mat==4?.5+nuit*.5:.16)*smoothstep(1.9,.6,l);}
+  c+=c1*(mat==4?.5+nuit*.5:.16)*smoothstep(1.9,.6,l)*(1.-min(ha,1.)*.7);}
  return c;
 }
 float coeur(vec2 p){p.y+=.35;p.x=abs(p.x);p*=.95;if(p.y+p.x>1.)return length(p-vec2(.25,.75))-.3536;return sqrt(min(dot(p-vec2(0,1),p-vec2(0,1)),dot(p-.5*max(p.x+p.y,0.),p-.5*max(p.x+p.y,0.))))*sign(p.x-p.y);}
@@ -174,7 +184,8 @@ void main(){
  float a=.15;vec3 ww=vec3(0,-sin(a),-cos(a)),uu=vec3(1,0,0),vv=cross(uu,ww);vec3 ce=vec3(0,max(1.12,R.y/z*.5-.5),0);
  vec3 O=ce-ww*7.;vec3 rd=normalize(ww*7.+uu*uv.x+vv*uv.y);
  vec3 bg=fond(uv,O,rd),col=bg;
- vec3 oc=O-vec3(0,1.1+saut*.5,0);float b=dot(oc,rd),c=dot(oc,oc)-(tire.w>.01?6.2:3.9)-saut*1.5;float di=b*b-c;
+ vec2 ax=vec2(-sin(pose.z),cos(pose.z));vec3 oc=O-vec3(pose.xy+ax*(1.1+saut*.5),0);
+ if(filB.x>.01)oc.xy=O.xy-.5*(pose.xy+ax+filA.xy);float b=dot(oc,rd),c=dot(oc,oc)-(filB.x>.01?filB.y:(tire.w>.01||eclat_>.03?6.2:3.9))-saut*1.5;float di=b*b-c;
  if(di>0.){
   float t=-b-sqrt(di),fin=-b+sqrt(di);bool ok=false;
   for(int i=0;i<64;i++){float d=map(O+rd*t);if(d<.0018){ok=true;break;}t+=d*.76;if(t>fin)break;}
@@ -210,6 +221,7 @@ float ndv=max(0.,dot(n,-rd)),F=.04+.96*pow(1.-ndv,5.);
    else if(mat==3){cv=mix(base,vec3(1.),.12)*(ev*.85+.08)*mix(.55,1.,occ);inc*=.35;}
    else {float pu=.88+.12*sin(T*1.8);cv=base*(1.15+.9*exp(-ep*.7))*pu*mix(.8,1.,nuit)+pow(ndv,2.)*base*.55+pow(1.-ndv,3.)*mix(base,vec3(1.),.5)*.7;}
    cv=cv*(1.-inc.a)+inc.rgb*(.55+.6*lu);
+   if(bol.w>.01&&q.z>0.){vec2 v=(q.xy-bol.xy)*vec2(.8,1.);float g=length(v)+.022*sin(v.x*31.+T)+.022*sin(v.y*27.-T*.7);cv=mix(cv,bolC*(.45+.7*lu),.72*smoothstep(bol.w*1.35,bol.w*.55,g)*min(bol.w*8.,1.));}
    float creuxB=0.,mat_=1.;
    if(q.z>.15){
     vec4 paup=paupiere(q.x);vec2 so=sourc(q.x);vec3 e=vec3(abs(q.x)-ECART,q.y-visY,q.z-zO);float r=rO(),l=length(e);
@@ -239,12 +251,17 @@ float ndv=max(0.,dot(n,-rd)),F=.04+.96*pow(1.-ndv,5.);
  gl_FragColor=vec4(pow(clamp(col,0.,1.),vec3(.4545)),1.);
 }`;
 
+const ecartAngle = (a, b) => { const d = a - b; return Math.atan2(Math.sin(d), Math.cos(d)); };
+
 export class Slime {
   constructor(canvas) {
     this.c = canvas; this.o = { ...DEFAUT }; this.t = 0; this.echelle = .8; this.n = 0; this.rate = 0;
     this.sy = { x: 1, v: 0 }; this.px = { x: 0, v: 0 }; this.oG = { x: 0, v: 0 }; this.oD = { x: 0, v: 0 }; this.cr = { x: 0, v: 0, p: [0, 1, 1], on: false };
     this.ti = { p: [0, 1, 0], v: [0, 0, 0], a: [0, 1, 0], k: 0, on: false, cible: [0, 1, 0] }; this.saut = 0; this.vs = 0; this.onde = 0; this.nuit = 0;
     this.f = { ...NEUTRE };
+    // posture : quel bord de l'écran sert de sol (Q, en radians), où il est (b), son angle, et ce qui le retient
+    this.cote = 0; this.bol = [0, 0, 0, 0]; this.bolC = [.4, .2, .1];
+    this.ang = 0; this.Q = 0; this.b = [0, 0]; this.vb = [0, 0]; this.va = 0; this.phase = 0; this.tp = 0; this.depuis = 0; this.fil = { k: 0, p: [0, 0], t: [1, 0] }; this.incl = 0; this.energie = 0; this.evenement = () => {};
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.gl = null; });
     canvas.addEventListener('webglcontextrestored', () => this.init());
     this.init();
@@ -262,27 +279,59 @@ export class Slime {
   get visY() { return VISAGE_Y[this.o.forme]; }
   // point de l'écran <-> monde, dans le plan du slime
   vue() { const r = this.c.getBoundingClientRect(), z = Math.min(r.width / 3.3, r.height / 3.15); return { r, z, cy: Math.max(1.12, r.height / z * .5 - .5) }; }
-  monde(x, y) { const { r, z, cy } = this.vue(); return [(x - r.left - r.width / 2) / z, cy - (y - r.top - r.height / 2) / z / Math.cos(.15)]; }
-  ecran(wx, wy) { const { r, z, cy } = this.vue(); return [r.left + r.width / 2 + wx * z, r.top + r.height / 2 - (wy - cy) * z * Math.cos(.15)]; }
+  // coordonnées propres au slime (pieds en 0,0, tête vers +y), quelle que soit sa posture
+  versLocal(x, y) { const c = Math.cos(this.ang), s = Math.sin(this.ang), X = x - this.b[0], Y = y - this.b[1]; return [c * X + s * Y, -s * X + c * Y]; }
+  versMonde(x, y) { const c = Math.cos(this.ang), s = Math.sin(this.ang); return [this.b[0] + c * x - s * y, this.b[1] + s * x + c * y]; }
+  monde(x, y) { const { r, z, cy } = this.vue(); return this.versLocal((x - r.left - r.width / 2) / z, cy - (y - r.top - r.height / 2) / z / Math.cos(.15)); }
+  ecran(lx, ly) { const { r, z, cy } = this.vue(), [x, y] = this.versMonde(lx, ly); return [r.left + r.width / 2 + x * z, r.top + r.height / 2 - (y - cy) * z * Math.cos(.15)]; }
+  // milieu du bord qui sert de sol
+  base(q) { const { r, z, cy } = this.vue(), W = r.width / z / 2, H = r.height / z / 2, c = Math.cos(q), s = Math.sin(q); return Math.abs(s) > .7 ? [Math.sign(s) * (W - .3), cy - .1] : c > 0 ? [0, 0] : [0, cy + H - .75]; }
+  // la gravité désigne un autre bord : il reste collé un instant, puis tombe
+  viser(q) { q = Math.round(q / (Math.PI / 2)) * (Math.PI / 2); if (Math.abs(ecartAngle(q, this.Q)) < .1) return; this.Q = q; if (this.phase === 0) this.coller(); }
+  coller() { this.phase = 1; this.tp = 0; this.depuis = Math.round(this.ang / (Math.PI / 2)) * (Math.PI / 2); this.incl = 0; this.evenement('colle'); }
+  // la page a tourné de d : dans la vraie vie, lui n'a pas bougé
+  tourner(d) { this.ang += d; this.Q += d; this.depuis += d; const c = Math.cos(d), s = Math.sin(d), { cy } = this.vue(), t = (x, y) => [c * x - s * y, s * x + c * y], [x, y] = t(this.b[0], this.b[1] - cy); this.b = [x, y + cy]; this.vb = t(...this.vb); this.fil.k = 0; if (this.phase === 0) this.coller(); }
+  pencher(gx, gy) { if (this.phase) { this.incl = 0; return; } const c = Math.cos(this.ang), s = Math.sin(this.ang), l = c * gx + s * gy; this.incl = Math.abs(l) < .08 ? 0 : Math.max(-.3, Math.min(.3, l * .42)); }
+  secouer(fx, fy, fz, dt) { const c = Math.cos(this.ang), s = Math.sin(this.ang), m = Math.hypot(fx, fy, fz); this.px.v += (c * fx + s * fy) * dt * 1.5; this.sy.v += (-s * fx + c * fy) * dt * .8; if (m > 7) { this.energie = Math.min(1.3, this.energie + (m - 7) * dt * .14); this.onde = Math.min(1, this.onde + m * dt * .12); } }
+  chute(h) {
+    const Q = this.Q, n = [Math.sin(Q), -Math.cos(Q)], [tx, ty] = this.base(Q);
+    if (this.phase === 0) { this.b = [tx, ty]; this.ang = Q; this.fil.k = Math.max(0, this.fil.k - h * 3); return; }
+    if (this.phase === 1) {
+      const [x, y] = this.base(this.depuis), q = this.depuis, e = Math.min(1, (this.tp += h) / .8), k = e * e; this.fil = { k: Math.min(1, e * 2), p: [x, y], t: [Math.cos(q), Math.sin(q)] };
+      this.b = [x + n[0] * .5 * k - Math.sin(q) * .25 * k, y + n[1] * .5 * k + Math.cos(q) * .25 * k]; this.ang = q + ecartAngle(Q, q) * .22 * k; this.px.v += (n[0] * Math.cos(q) + n[1] * Math.sin(q)) * 9 * h;
+      if (e >= 1) { this.phase = 2; this.vb = [n[0] * 1.3, n[1] * 1.3]; this.va = 0; this.evenement('lache'); } return;
+    }
+    const dx = tx - this.b[0], dy = ty - this.b[1], t = [-n[1], n[0]], dt = dx * t[0] + dy * t[1]; let vn = this.vb[0] * n[0] + this.vb[1] * n[1], vt = this.vb[0] * t[0] + this.vb[1] * t[1], dn = dx * n[0] + dy * n[1];
+    const l = Math.hypot(this.b[0] - this.fil.p[0], this.b[1] - this.fil.p[1]); this.fil.k = Math.min(this.fil.k, Math.max(0, 1.25 - l / 1.9)) * (l > 1.2 ? Math.exp(-h * 3) : 1);
+    vn += 15 * this.retenue(l) * h; vt += (dt * 38 - vt * 8.5) * h; dn -= vn * h; const st = vt * h;
+    this.b = [this.b[0] + n[0] * vn * h + t[0] * st, this.b[1] + n[1] * vn * h + t[1] * st];
+    const a = ecartAngle(Q, this.ang); this.va += (a * 62 - this.va * 11) * h; this.ang += this.va * h;
+    if (dn <= 0) { this.b[0] += n[0] * dn; this.b[1] += n[1] * dn; if (vn > 1.6) { this.sy.v -= Math.min(6.5, vn * 1.5); this.onde = 1; this.evenement('plouf', vn); } vn = vn > 1.6 ? -vn * .2 : 0; if (Math.abs(a) < .03 && Math.abs(dt) < .03 && !vn) { this.phase = 0; this.ang = Q; this.va = 0; } }
+    this.vb = [n[0] * vn + t[0] * vt, n[1] * vn + t[1] * vt];
+  }
+  retenue(l) { return this.fil.k > .05 ? Math.max(.3, 1 - .8 * this.fil.k) : 1; }
   profondeur(x, y) { const w = [1.05, 1.2, .95, .95][this.o.forme], h = [.95, .75, .9, 1.15][this.o.forme]; const k = 1 - (x / w) ** 2 - ((y - h * .9) / h) ** 2; return k > 0 ? Math.sqrt(k) * .95 : -1; }
   dessus(x, y) { return this.profondeur(x, y) >= 0; }
-  appuyer(x, y) { const z = this.profondeur(x, y); this.cr.p = [x, y + this.saut, Math.max(0, z)]; this.cr.on = z >= 0; this.sy.v -= 1.6; this.px.v -= x * 1.1; this.onde = Math.min(1, this.onde + .5); this.ti.depart = [x, y, Math.max(0, z) * .8]; }
+  appuyer(x, y) { const z = this.profondeur(x, y); this.cr.p = [...this.versMonde(x, y + this.saut), Math.max(0, z)]; this.cr.on = z >= 0; this.sy.v -= 1.6; this.px.v -= x * 1.1; this.onde = Math.min(1, this.onde + .5); }
   glisser(x, y) {
     const z = this.profondeur(x, y);
-    if (!this.ti.on && z >= 0) { this.cr.p = [x, y + this.saut, z]; return false; }
-    if (!this.ti.on) { this.ti.on = true; this.cr.on = false; this.ti.a = [x * .72, Math.max(.35, y * .8), .25]; this.ti.p = [...this.ti.a]; this.ti.v = [0, 0, 0]; }
-    const a = this.ti.a, dx = x - a[0], dy = Math.max(.15, y) - a[1], l = Math.hypot(dx, dy), m = Math.min(1, 1.15 / (l || 1)); this.ti.cible = [a[0] + dx * m, a[1] + dy * m, .35]; return true;
+    if (!this.ti.on && z >= 0) { this.cr.p = [...this.versMonde(x, y + this.saut), z]; return false; }
+    if (this.phase) return false;
+    if (!this.ti.on) { this.ti.on = true; this.cr.on = false; this.tl = [x * .72, Math.max(.35, y * .8)]; this.ti.a = [...this.versMonde(...this.tl), .25]; this.ti.p = [...this.ti.a]; this.ti.v = [0, 0, 0]; }
+    const a = this.tl, dx = x - a[0], dy = Math.max(.15, y) - a[1], l = Math.hypot(dx, dy), m = Math.min(1, 1.15 / (l || 1)); this.ti.cible = [...this.versMonde(a[0] + dx * m, a[1] + dy * m), .35]; return true;
   }
-  relacher() { const t = this.ti.on; this.cr.on = false; this.ti.on = false; if (t) { this.onde = 1; this.sy.v += 2.2; this.px.v -= (this.ti.p[0] - this.ti.a[0]) * 4; } return t; }
-  sauter(v = 3) { if (this.saut <= 0) { this.vs = v; this.sy.v += 3.5; } }
+  relacher() { const t = this.ti.on; this.cr.on = false; this.ti.on = false; if (t) { this.onde = 1; this.sy.v += 2.2; this.px.v -= this.etirement()[0] * 4; } return t; }
+  etirement() { const c = Math.cos(this.ang), s = Math.sin(this.ang), X = this.ti.p[0] - this.ti.a[0], Y = this.ti.p[1] - this.ti.a[1]; return [c * X + s * Y, -s * X + c * Y]; }
+  sauter(v = 3) { if (this.saut <= 0 && !this.phase) { this.vs = v; this.sy.v += 3.5; } }
   avancer(dt, E) {
     const n = Math.max(1, Math.ceil(dt / .008)), h = dt / n;
     const res = (s, c, k, a) => { s.v += (-(s.x - c) * k - s.v * a) * h; s.x += s.v * h; };
-    const etir = this.ti.on ? this.ti.p[0] - this.ti.a[0] : 0, haut = this.ti.on ? this.ti.p[1] - this.ti.a[1] : 0;
+    if (this.phase && this.ti.on) this.ti.on = false;
+    const [etir, haut] = this.ti.on ? this.etirement() : [0, 0], colle = this.phase === 1 ? .16 * Math.min(1, this.tp / .8) : 0;
     for (let i = 0; i < n; i++) {
-      this.t += h; const resp = Math.sin(this.t * (E.dort ? 1.3 : 2.2)) * (E.dort ? .035 : .018);
-      res(this.sy, 1 + resp + this.f.ec + (this.cr.on ? -.05 : 0) + haut * .1 - (E.dort ? .12 : 0) + (E.rond ? -.08 : 0), 170, 6.5); this.sy.x = Math.min(1.35, Math.max(.6, this.sy.x));
-      res(this.px, etir * .22 + this.f.px + this.f.tremble * Math.sin(this.t * 47) * .035 + (E.rire ? Math.sin(this.t * 17) * .05 : 0), 110, 5.5); this.px.x = Math.max(-.5, Math.min(.5, this.px.x));
+      this.t += h; this.chute(h); this.energie = Math.max(0, this.energie - h * .55); const resp = Math.sin(this.t * (E.dort ? 1.3 : 2.2)) * (E.dort ? .035 : .018);
+      res(this.sy, 1 + resp + this.f.ec + colle + (this.cr.on ? -.05 : 0) + haut * .1 - (E.dort ? .12 : 0) + (E.rond ? -.08 : 0), 170, 6.5); this.sy.x = Math.min(1.35, Math.max(.6, this.sy.x));
+      res(this.px, etir * .22 + this.f.px + this.incl + this.f.tremble * Math.sin(this.t * 47) * .035 + (E.rire ? Math.sin(this.t * 17) * .05 : 0), 110, 5.5); this.px.x = Math.max(-.5, Math.min(.5, this.px.x));
       res(this.oG, -this.f.or * .0 + this.f.or + Math.sin(this.t * 1.3) * .05 - this.px.v * .05, 130, 6); res(this.oD, -this.f.or * .0 + this.f.or + Math.sin(this.t * 1.3 + .5) * .05 + this.px.v * .05, 130, 6);
       res(this.cr, this.cr.on ? .3 : 0, 260, 13);
       for (let j = 0; j < 3; j++) { const c = this.ti.on ? this.ti.cible[j] : this.ti.a[j]; this.ti.v[j] += (-(this.ti.p[j] - c) * (this.ti.on ? 220 : 240) - this.ti.v[j] * (this.ti.on ? 22 : 11)) * h; this.ti.p[j] += this.ti.v[j] * h; }
@@ -312,7 +361,7 @@ export class Slime {
     const lum = a[0] * .3 + a[1] * .6 + a[2] * .1; F('encre', ...(lum < .035 ? [.8, .78, .95] : a.map(x => x * .035 + .008)));
     I('mat', o.matiere); I('ded', o.dedans); I('forme', o.forme); I('tete', o.tete); F('visY', this.visY); F('tailleO', o.taille * f.ey);
     F('sy', this.sy.x); F('saut', this.saut); F('rot', E.rot || 0); F('pench', this.px.x, 0); F('oreilles', this.oG.x + (E.frG || 0), this.oD.x + (E.frD || 0)); F('bras', f.bras);
-    F('creux', ...this.cr.p, this.cr.x); F('tire', ...this.ti.p, this.ti.k); F('ancre', ...this.ti.a); F('onde', this.onde);
+    F('creux', ...this.cr.p, this.cr.x); F('tire', ...this.ti.p, this.ti.k); F('ancre', ...this.ti.a); F('onde', this.onde); F('pose', ...this.b, this.ang, 0); { const l = Math.hypot(this.b[0] - this.fil.p[0], this.b[1] - this.fil.p[1]) / 2 + 2.55; F('filA', ...this.fil.p, ...this.fil.t); F('filB', this.fil.k, l * l); } F('cote', this.cote); F('bol', ...this.bol); F('bolC', ...this.bolC); F('eclat_', Math.max(0, this.energie - .25));
     const k = E.ferme || 0, pau = (n, c) => { const q = Math.max(k, -c), y = E.yeuxFerme ?? -.3; F(n, f.pu + (y - f.pu) * q, f.pl + (y - f.pl) * q, f.cv + (-c > k ? (-7 - f.cv) * -c : 0), f.inc * (1 - q)); };
     pau('paupG', f.dG); pau('paupD', f.dD); F('regard', f.rx + E.regard[0], f.ry + E.regard[1]); F('sourcil', f.sa + f.saG, f.sy + f.syG, f.sa + f.saD, f.sy + f.syD);
     F('motif', f.coeur, f.etoile, f.spirale); F('pupille', f.pp); F('boucheB', f.sk, f.on, f.la, f.de); F('moue', f.mo); F('gonfle', f.gf); F('teinte', f.tr ** 2.2, f.tv ** 2.2, f.tb ** 2.2, f.tk); F('gouttes', f.larme, f.sueur);
